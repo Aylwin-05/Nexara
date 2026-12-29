@@ -24,21 +24,9 @@ function ShieldLogo() {
             viewBox="0 0 32 32"
             fill="none"
         >
-            <defs>
-                <linearGradient
-                    id="lg"
-                    x1="0"
-                    y1="0"
-                    x2="1"
-                    y2="1"
-                >
-                    <stop offset="0" stopColor="#7c5cff" />
-                    <stop offset="1" stopColor="#22d3ee" />
-                </linearGradient>
-            </defs>
             <path
                 d="M16 2l12 4v8c0 8-5 14-12 16C9 28 4 22 4 14V6z"
-                fill="url(#lg)"
+                fill="#5b4bdb"
             />
             <path
                 d="M12 13.5h8M12 17.5h5M12 21.5h8"
@@ -199,7 +187,6 @@ export default function Login() {
             <div className="auth-orbs" aria-hidden="true">
                 <div className="orb orb-a" />
                 <div className="orb orb-b" />
-                <div className="orb orb-c" />
             </div>
 
             <div className="auth-card-wrap" ref={cardWrapRef}>
@@ -263,12 +250,6 @@ export default function Login() {
                                 : "Continue"}
                         </button>
                     </form>
-
-                    <div className="auth-features">
-                        <span>🔐 Signal-protocol E2EE</span>
-                        <span>🕊 No plaintext stored</span>
-                        <span>⚡ Real-time delivery</span>
-                    </div>
 
                     <div className="auth-legal">
                         <Link to="/privacy">Privacy</Link>

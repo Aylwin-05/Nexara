@@ -186,6 +186,8 @@ export default function FriendsPage({
 
             <div className="friends-page stage-panel">
 
+                <div className="friends-content">
+
                 <div className="friends-header">
 
                     <h2>Friends</h2>
@@ -212,6 +214,8 @@ export default function FriendsPage({
                     <input
 
                         type="text"
+
+                        aria-label="Search people by email"
 
                         placeholder="Search by email..."
 
@@ -580,6 +584,8 @@ export default function FriendsPage({
                     </div>
 
                 </section>
+
+                </div>
 
             </div>
 

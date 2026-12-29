@@ -25,15 +25,19 @@ function PageLoader() {
 function NotFound() {
     return (
         <div className="nf-wrap">
+            <div className="auth-orbs" aria-hidden="true">
+                <span className="orb orb-a" />
+                <span className="orb orb-b" />
+            </div>
             <div className="nf-card">
                 <h2 className="nf-code">404</h2>
-                <p className="nf-title">This page went off the grid.</p>
+                <p className="nf-title">Page not found</p>
                 <p className="nf-sub">
-                    The link may be mistyped, or the page was removed.
-                    Message your way back home.
+                    This link may be mistyped, or the page no longer
+                    exists.
                 </p>
                 <a className="nf-home" href="/">
-                    ← Back to start
+                    Back to home
                 </a>
             </div>
         </div>

@@ -82,9 +82,11 @@ export default function BlurToDownload({
 
             {!blurred && (
                 <button
+                    type="button"
                     className="blur-to-download__download-btn"
                     onClick={handleDownload}
                     title="Download"
+                    aria-label="Download"
                 >
                     <svg
                         width="18"

@@ -9,6 +9,13 @@
     gap: 12px;
 }
 
+/* Keep the reading column comfortable on wide screens */
+.call-log > * {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+}
+
 .call-log__header h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -45,12 +52,12 @@
 .call-log__loading,
 .call-log__empty {
     text-align: center;
-    padding: 48px 16px;
-    border-radius: var(--radius-lg);
+    padding: 20px 16px;
+    border-radius: var(--radius);
     border: 1px dashed var(--border-strong);
     background: var(--surface);
     color: var(--text-3);
-    font-size: 13.5px;
+    font-size: 13px;
 }
 
 .call-log__empty p {

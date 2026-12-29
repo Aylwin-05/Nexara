@@ -9,57 +9,6 @@
     background: var(--bg-glow), var(--bg-0);
 }
 
-/* floating aurora orbs */
-
-.auth-orbs {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-}
-
-.orb {
-    position: absolute;
-    border-radius: 50%;
-    filter: blur(70px);
-    opacity: 0.5;
-    animation: orbFloat 16s ease-in-out infinite alternate;
-}
-
-.orb-a {
-    width: 420px;
-    height: 420px;
-    left: -120px;
-    top: -80px;
-    background: rgba(124, 92, 255, 0.4);
-}
-
-.orb-b {
-    width: 380px;
-    height: 380px;
-    right: -100px;
-    bottom: -120px;
-    background: rgba(34, 211, 238, 0.32);
-    animation-delay: -5s;
-}
-
-.orb-c {
-    width: 260px;
-    height: 260px;
-    left: 55%;
-    top: 60%;
-    background: rgba(244, 114, 182, 0.24);
-    animation-delay: -10s;
-}
-
-@keyframes orbFloat {
-    from {
-        transform: translate(0, 0) scale(1);
-    }
-    to {
-        transform: translate(40px, -30px) scale(1.12);
-    }
-}
-
 /* card */
 
 .auth-card-wrap {
@@ -80,8 +29,7 @@
 }
 
 .auth-handover .auth-tagline,
-.auth-handover .auth-card form,
-.auth-handover .auth-features {
+.auth-handover .auth-card form {
     animation: riseIn 0.55s 0.2s var(--ease) both;
 }
 
@@ -93,8 +41,7 @@
     padding: 44px 38px 36px;
     background: var(--card-bg);
     border: 1px solid var(--border-strong);
-    border-radius: 26px;
-    backdrop-filter: blur(22px);
+    border-radius: var(--radius-lg);
     box-shadow: var(--shadow);
 }
 
@@ -105,12 +52,9 @@
 .auth-card h1 {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 30px;
+    font-size: 28px;
     letter-spacing: -0.5px;
-    background: var(--grad);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    color: var(--text-1);
 }
 
 .auth-tagline {
@@ -131,23 +75,6 @@
 .auth-submit {
     width: 100%;
     margin-top: 4px;
-}
-
-.auth-features {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 26px;
-}
-
-.auth-features span {
-    font-size: 12px;
-    color: var(--text-3);
-    padding: 6px 12px;
-    border-radius: var(--radius-pill);
-    background: var(--surface);
-    border: 1px solid var(--border);
 }
 
 .auth-legal {

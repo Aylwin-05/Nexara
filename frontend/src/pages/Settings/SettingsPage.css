@@ -3,6 +3,36 @@
    .stage-panel primitive in index.css
    ========================================================== */
 
+.settings-header-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Keep the reading column comfortable on wide screens */
+.settings-page > * {
+    width: 100%;
+    max-width: 760px;
+    margin-inline: auto;
+}
+
+.settings-back-btn {
+    display: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border: none;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--text-1);
+    cursor: pointer;
+}
+
+.settings-back-btn:active {
+    background: var(--surface-3);
+}
+
 .settings-header h2 {
     margin: 0;
     font-family: var(--font-display);
@@ -227,11 +257,15 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: var(--grad);
+    background: var(--accent);
     color: #fff;
     font-size: 13px;
     font-weight: 700;
     flex-shrink: 0;
+}
+
+.theme-check:empty {
+    display: none;
 }
 
 .presence-pet-preview {
@@ -423,6 +457,10 @@
         align-items: flex-start;
         flex-direction: column;
         gap: 14px;
+    }
+
+    .settings-back-btn {
+        display: grid;
     }
 }
 

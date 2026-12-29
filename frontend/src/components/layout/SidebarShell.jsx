@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
+import MobileTabBar from "../mobile/MobileTabBar";
+
 import Sidebar from "./Sidebar";
 
 const PAGE_ROUTES = {
@@ -22,6 +24,12 @@ export default function SidebarShell({ currentPage, children }) {
                 }
             />
             <div className="app-stage">{children}</div>
+            <MobileTabBar
+                currentPage={currentPage}
+                setCurrentPage={(page) =>
+                    navigate(PAGE_ROUTES[page] ?? "/dashboard")
+                }
+            />
         </div>
     );
 }

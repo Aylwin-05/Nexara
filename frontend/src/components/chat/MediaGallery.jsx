@@ -34,7 +34,12 @@ export default function MediaGallery({ conversationId, onClose }) {
         <div className="media-gallery">
             <div className="media-gallery__header">
                 <h3>Media Gallery</h3>
-                <button className="media-gallery__close" onClick={onClose}>
+                <button
+                    type="button"
+                    className="media-gallery__close"
+                    aria-label="Close media gallery"
+                    onClick={onClose}
+                >
                     ✕
                 </button>
             </div>

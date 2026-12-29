@@ -16,7 +16,7 @@ vi.mock("../UserAvatar", () => ({
 }));
 
 describe("Sidebar", () => {
-    it("renders a Call History item that navigates to the calls page", () => {
+    it("renders a Calls item that navigates to the calls page", () => {
         const setCurrentPage = vi.fn();
 
         render(
@@ -27,7 +27,7 @@ describe("Sidebar", () => {
         );
 
         const callsButton = screen.getByRole("button", {
-            name: "Call History",
+            name: "Calls",
         });
 
         expect(callsButton).toBeTruthy();
@@ -37,7 +37,7 @@ describe("Sidebar", () => {
         expect(setCurrentPage).toHaveBeenCalledWith("calls");
     });
 
-    it("marks the Call History item as active on the calls page", () => {
+    it("marks the Calls item as active on the calls page", () => {
         render(
             <Sidebar
                 currentPage="calls"
@@ -46,7 +46,7 @@ describe("Sidebar", () => {
         );
 
         const callsButton = screen.getByRole("button", {
-            name: "Call History",
+            name: "Calls",
         });
 
         expect(callsButton.className).toContain("active");

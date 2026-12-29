@@ -149,7 +149,7 @@ export default function Sidebar({
 
             </div>
 
-            <nav className="rail-nav">
+            <nav className="rail-nav" aria-label="Primary">
 
                 <button
                     type="button"
@@ -212,7 +212,7 @@ export default function Sidebar({
                     title="Calls"
                 >
                     <CallsIcon />
-                    <span>Call History</span>
+                    <span>Calls</span>
                 </button>
 
                 <button

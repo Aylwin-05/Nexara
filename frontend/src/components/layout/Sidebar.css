@@ -63,11 +63,8 @@
 }
 
 .rail-item.active {
-    color: #fff;
+    color: var(--text-1);
     background: var(--accent-soft);
-    box-shadow:
-        inset 0 0 0 1px rgba(124, 92, 255, 0.4),
-        0 0 18px rgba(124, 92, 255, 0.18);
 }
 
 /* Click animations: each icon plays its own motion when its rail
@@ -178,7 +175,6 @@
     width: 4px;
     border-radius: 4px;
     background: var(--grad);
-    box-shadow: 0 0 12px rgba(124, 92, 255, 0.7);
     transform-origin: top;
     animation: rail-bar-in 0.28s var(--ease);
 }
@@ -190,15 +186,6 @@
 
     to {
         transform: scaleY(1);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .rail-item.active::before,
-    .rail-nav .rail-item.active svg,
-    .rail-nav .rail-item.active svg circle,
-    .rail-nav .rail-item.active svg path:first-child {
-        animation: none;
     }
 }
 

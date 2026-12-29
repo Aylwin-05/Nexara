@@ -920,6 +920,8 @@ export default function ChatInput({
 
                     type="text"
 
+                    aria-label={editTarget ? "Edit message" : "Message"}
+
                     value={text}
 
                     placeholder={editTarget

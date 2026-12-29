@@ -2,7 +2,9 @@
     position: fixed;
     inset: 0;
     z-index: 2100;
-    background: rgba(0, 0, 0, 0.55);
+    background: var(--overlay);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -11,7 +13,10 @@
 
 .story-composer {
     width: min(94vw, 420px);
-    background: var(--surface-1, #fff);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     border-radius: 14px;
     overflow: hidden;
     display: flex;

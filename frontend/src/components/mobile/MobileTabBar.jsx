@@ -112,10 +112,8 @@ export default function MobileTabBar({
 
     const socket = useChatSocket();
 
-    if (!socket) return null;
-
     const totalUnread =
-        (socket.conversations ?? []).reduce(
+        (socket?.conversations ?? []).reduce(
             (sum, conversation) =>
                 sum + (conversation.unread_count ?? 0),
             0,

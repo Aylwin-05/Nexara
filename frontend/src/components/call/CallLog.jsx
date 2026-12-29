@@ -54,7 +54,7 @@ export default function CallLog({ onBack }) {
                 >
                     ←
                 </button>
-                <h2>Call History</h2>
+                <h2>Calls</h2>
             </div>
 
             {loading ? (

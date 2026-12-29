@@ -44,6 +44,8 @@ const SWIPE_ORDER = [
     "settings",
 ];
 
+const SHOW_UNLOCK_HISTORY_MODAL = true;
+
 // The phone layout is "native OR narrow viewport" - the same rule
 // the html.native block in mobile.css encodes. Asking one module
 // keeps React's DOM in step with the CSS, which a bare
@@ -834,7 +836,7 @@ function DashboardInner() {
 
             )}
 
-            {!recoveryCode && needsRecoveryEntry && (
+            {SHOW_UNLOCK_HISTORY_MODAL && !recoveryCode && needsRecoveryEntry && (
 
                 <RecoveryModal
                     mode="enter-code"

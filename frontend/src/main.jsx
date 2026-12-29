@@ -5,7 +5,7 @@ import { Toaster } from "react-hot-toast";
 import * as Sentry from "@sentry/react";
 import App from "./App";
 import "./index.css";
-import "./styles/mobile.css";
+import mobileCss from "./styles/mobile.css?inline";
 import { AuthProvider } from "./context/AuthContext";
 import CookieConsent from "./components/layout/CookieConsent";
 import ErrorBoundary from "./components/layout/ErrorBoundary";
@@ -22,6 +22,18 @@ if (import.meta.env.VITE_SENTRY_DSN) {
         tracesSampleRate: 0.1,
     });
 }
+
+// Lazy route chunks append their CSS after the entry stylesheet, so
+// mobile.css is injected as a style tag kept last in <head> to make
+// its overrides win regardless of which route bundle loaded last.
+const mobileStyle = document.createElement("style");
+mobileStyle.textContent = mobileCss;
+document.head.appendChild(mobileStyle);
+new MutationObserver(() => {
+    if (document.head.lastElementChild !== mobileStyle) {
+        document.head.appendChild(mobileStyle);
+    }
+}).observe(document.head, { childList: true });
 
 applyTheme(getTheme());
 

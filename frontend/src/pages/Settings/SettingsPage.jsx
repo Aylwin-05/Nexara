@@ -5,7 +5,7 @@ import {
 } from "react";
 
 import toast from "react-hot-toast";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { getApiErrorDetail } from "../../utils/errors";
 import UserAvatar, {
@@ -98,20 +98,20 @@ const PRESENCE_ANIMALS = [
 const THEME_OPTIONS = [
     {
         id: "blue",
-        label: "Blue",
-        description: "Nebula blue — the signature Nexara look.",
+        label: "Midnight",
+        description: "Dark navy with blue accents.",
         colors: ["#7c5cff", "#22d3ee"],
     },
     {
         id: "dark",
         label: "Dark",
-        description: "Neutral deep black, easy on the eyes.",
+        description: "Neutral dark gray.",
         colors: ["#16181d", "#2a2d35"],
     },
     {
         id: "light",
         label: "Light",
-        description: "Bright and clean for daytime use.",
+        description: "White background, dark text.",
         colors: ["#ffffff", "#dbe4f0"],
     },
 ];
@@ -125,6 +125,8 @@ export default function SettingsPage() {
     } = useAuth();
 
     const fileInputRef = useRef(null);
+
+    const navigate = useNavigate();
 
     const [username, setUsername] = useState(
         user?.username ?? ""
@@ -1080,11 +1082,37 @@ export default function SettingsPage() {
 
             <div className="settings-header">
 
-                <h2>Settings</h2>
+                <div className="settings-header-row">
 
-                <p>
-                    Manage your profile, appearance and account.
-                </p>
+                    <button
+                        type="button"
+                        className="settings-back-btn"
+                        aria-label="Back to chats"
+                        onClick={() => navigate("/dashboard")}
+                    >
+                        <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <path d="m15 18-6-6 6-6" />
+                        </svg>
+                    </button>
+
+                    <div>
+                        <h2>Settings</h2>
+
+                        <p>
+                            Manage your profile, appearance and account.
+                        </p>
+                    </div>
+
+                </div>
 
             </div>
 
@@ -1228,7 +1256,7 @@ export default function SettingsPage() {
                     <h3>Appearance</h3>
 
                     <p>
-                        Pick the Nexara theme you like.
+                        Choose how the app looks.
                     </p>
 
                 </div>

@@ -28,21 +28,9 @@ function ShieldLogo() {
             viewBox="0 0 32 32"
             fill="none"
         >
-            <defs>
-                <linearGradient
-                    id="sg"
-                    x1="0"
-                    y1="0"
-                    x2="1"
-                    y2="1"
-                >
-                    <stop offset="0" stopColor="#7c5cff" />
-                    <stop offset="1" stopColor="#22d3ee" />
-                </linearGradient>
-            </defs>
             <path
                 d="M16 2l12 4v8c0 8-5 14-12 16C9 28 4 22 4 14V6z"
-                fill="url(#sg)"
+                fill="#5b4bdb"
             />
             <path
                 d="M12 13.5h8M12 17.5h5M12 21.5h8"
@@ -144,10 +132,9 @@ export default function Splash() {
             className={`splash${leaving ? " splash-leave" : ""}`}
             aria-hidden={leaving}
         >
-            <div className="auth-orbs">
+            <div className="auth-orbs" aria-hidden="true">
                 <span className="orb orb-a" />
                 <span className="orb orb-b" />
-                <span className="orb orb-c" />
             </div>
 
             <div className="splash-content">
@@ -156,7 +143,7 @@ export default function Splash() {
                 <h1 className="splash-title">Nexara</h1>
 
                 <p className="splash-tagline">
-                    Where privacy connects people
+                    End-to-end encrypted messaging
                 </p>
             </div>
 

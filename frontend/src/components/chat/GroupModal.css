@@ -76,9 +76,13 @@
 
     flex-direction: column;
 
-    background: var(--surface-1, #0f172a);
+    background: var(--glass-popup);
 
-    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    backdrop-filter: var(--glass-blur);
+
+    -webkit-backdrop-filter: var(--glass-blur);
+
+    border: 1px solid var(--border-strong);
 
     border-radius: 16px;
 

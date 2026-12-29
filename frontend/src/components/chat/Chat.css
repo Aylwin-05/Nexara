@@ -125,56 +125,87 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 6px 12px;
-    border-radius: var(--radius-pill);
-    background: rgba(52, 211, 153, 0.1);
-    border: 1px solid rgba(52, 211, 153, 0.28);
-    color: var(--success);
-    font-size: 11.5px;
-    font-weight: 700;
-    letter-spacing: 0.4px;
-    position: relative;
+    padding: 0 4px;
+    color: var(--text-3);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
 }
 
-.e2e-chip.chip-active {
-    background: rgba(251, 191, 36, 0.12);
-    border-color: rgba(251, 191, 36, 0.35);
-    color: var(--warning, #f59e0b);
-}
+/* ---------- ⋮ overflow menu ---------- */
 
-/* Icon-only chips (search / disappearing timer): fixed-size
-   green pill. The inner button is absolutely positioned, so it
-   no longer sizes the chip on its own. */
-.e2e-chip.icon-chip {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    flex: none;
-    justify-content: center;
-}
-
-.chip-btn {
-    position: absolute;
-    inset: 0;
+.kebab-btn {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
     display: grid;
     place-items: center;
+    border-radius: 50%;
+    color: var(--text-2);
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.kebab-btn:hover,
+.kebab-btn.open {
+    background: var(--surface-2);
+    color: var(--text-1);
+}
+
+.kebab-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 29;
+}
+
+.kebab-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 30;
+    min-width: 240px;
+    max-width: min(300px, calc(100vw - 24px));
+    max-height: calc(100dvh - 96px);
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    animation: msgIn 0.16s var(--ease);
+}
+
+.kebab-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    padding: 0;
-    border: none;
-    background: transparent;
-    border-radius: inherit;
-    color: inherit;
-    cursor: pointer;
-    transition: background 0.15s ease;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-1);
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.chip-btn svg {
-    width: 17px;
-    height: 17px;
+.kebab-item svg {
+    flex-shrink: 0;
+    color: var(--text-3);
 }
 
-.chip-btn:hover {
-    background: rgba(52, 211, 153, 0.14);
+.kebab-item:hover {
+    background: var(--surface-2);
+}
+
+.kebab-item-on {
+    color: var(--accent-2);
 }
 
 /* ---------- disappearing timer menu ---------- */
@@ -189,8 +220,10 @@
     overflow-y: auto;
     padding: 8px;
     border-radius: 14px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
@@ -257,8 +290,10 @@
     width: 280px;
     padding: 12px;
     border-radius: 14px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
@@ -339,7 +374,11 @@
 
 .chat-search-input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(124, 92, 255, 0.18);
+    box-shadow: 0 0 0 3px var(--accent-focus-ring);
+}
+
+.chat-search-input:focus-visible {
+    outline: none;
 }
 
 .chat-search-results {
@@ -351,8 +390,10 @@
     overflow-y: auto;
     padding: 8px;
     border-radius: 14px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
     display: flex;
     flex-direction: column;
@@ -470,7 +511,9 @@
 .msg-info-panel {
     width: min(380px, 100%);
     height: 100%;
-    background: var(--surface-1);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     border-left: 1px solid var(--border);
     display: flex;
     flex-direction: column;
@@ -709,18 +752,16 @@
     padding: 10px 14px 8px;
     border-radius: 18px;
     position: relative;
-    animation: msgIn 0.24s var(--ease);
 }
 
 .message-row.mine .message-bubble {
-    background: var(--grad);
+    background: var(--accent);
     color: #fff;
     border-bottom-right-radius: 6px;
-    box-shadow: 0 6px 22px rgba(124, 92, 255, 0.32);
 }
 
 .message-row.other .message-bubble {
-    background: var(--bubble-other);
+    background: var(--surface-2);
     border: 1px solid var(--border);
     border-bottom-left-radius: 6px;
     color: var(--text-1);
@@ -783,8 +824,10 @@
     min-width: 190px;
     padding: 5px;
     border-radius: 12px;
-    background: var(--glass-panel, rgba(14, 18, 38, 0.7));
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
     display: flex;
     flex-direction: column;
@@ -988,8 +1031,12 @@
     align-items: center;
     justify-content: flex-end;
     gap: 6px;
-    font-size: 10.5px;
-    opacity: 0.75;
+    font-size: 11px;
+    color: var(--text-2);
+}
+
+.message-row.mine .message-footer {
+    color: rgba(255, 255, 255, 0.86);
 }
 
 .message-time {
@@ -1608,6 +1655,11 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
     box-shadow: 0 0 0 4px var(--accent-focus-ring);
 }
 
+/* The bar's ring is the focus indicator; drop the global input outline */
+.chat-input-bar .chat-input-field:focus-visible {
+    outline: none;
+}
+
 /* ----------------------------------------------------------
    Emoji picker
    ---------------------------------------------------------- */
@@ -1633,8 +1685,10 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
     overflow-y: auto;
     padding: 10px;
     border-radius: var(--radius-lg);
-    background: var(--surface-2, #1e293b);
-    border: 1px solid var(--border, rgba(255, 255, 255, 0.12));
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--border-strong);
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
 }
 
@@ -1748,6 +1802,16 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
 .icon-btn:hover {
     color: var(--text-1);
     background: var(--surface-2);
+}
+
+.icon-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.icon-btn:disabled:hover {
+    color: var(--text-3);
+    background: transparent;
 }
 
 .chat-input-field {
@@ -2144,7 +2208,10 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
     text-transform: uppercase;
     letter-spacing: 0.4px;
     color: var(--accent-2);
-    opacity: 0.9;
+}
+
+.message-row.mine .message-forwarded {
+    color: rgba(255, 255, 255, 0.86);
 }
 
 /* ---------- reply preview (inside bubble) ---------- */
@@ -2182,6 +2249,14 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
     font-size: 12px;
     font-weight: 700;
     color: var(--accent-2);
+}
+
+.message-row.mine .message-reply-name {
+    color: #fff;
+}
+
+.message-row.mine .message-reply-accent {
+    background: rgba(255, 255, 255, 0.86);
 }
 
 .message-reply-text {
@@ -2343,7 +2418,9 @@ html.native .chat-header:has(.chat-peek) .chat-identity {
     display: flex;
     flex-direction: column;
     border-radius: 16px;
-    background: var(--card-bg);
+    background: var(--glass-popup);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     border: 1px solid var(--border-strong);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
     animation: msgIn 0.2s var(--ease);

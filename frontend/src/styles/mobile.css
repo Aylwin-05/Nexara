@@ -126,14 +126,6 @@
         display: none;
     }
 
-    /* The ⋮ overflow menu is a phone-only affordance;
-       desktop keeps every chip inline in the header. */
-    .kebab-btn,
-    .kebab-menu,
-    .kebab-backdrop {
-        display: none;
-    }
-
 }
 
 @media (max-width: 720px) {
@@ -179,7 +171,7 @@
     }
 
     .mobile-tab-btn.active {
-        color: var(--accent-2);
+        color: var(--text-1);
     }
 
     /* Per-icon click animations, matching the desktop rail. Each
@@ -281,14 +273,6 @@
         }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .mobile-tab-btn.active svg,
-        .mobile-tab-btn.active svg circle,
-        .mobile-tab-btn.active svg path:first-child {
-            animation: none;
-        }
-    }
-
     .mobile-tab-badge {
         position: absolute;
         top: 3px;
@@ -310,7 +294,9 @@
     /* Content scrolls above the fixed bar */
     .conv-list-body,
     .friends-page,
-    .settings-page {
+    .settings-page,
+    .call-log,
+    .legal-page {
         padding-bottom: 130px;
     }
 
@@ -691,15 +677,6 @@ html.native .msg-info-panel {
         top: max(60px, calc(env(safe-area-inset-top) + 58px));
         right: 8px;
         z-index: 89;
-        min-width: 240px;
-        max-width: calc(100vw - 24px);
-        padding: 6px;
-        background: var(--glass-panel, rgba(14, 18, 38, 0.7));
-        border: 1px solid var(--border);
-        border-radius: 14px;
-        box-shadow:
-            0 18px 48px rgba(0, 0, 0, 0.45),
-            0 4px 14px rgba(0, 0, 0, 0.3);
         animation: mobileSheet 0.22s var(--ease);
     }
 
@@ -761,19 +738,8 @@ html.native .msg-info-panel {
         padding: 6px 0;
     }
 
-    .e2e-chip:not(.icon-chip) {
+    .chat-header-actions .e2e-chip {
         display: none;
-    }
-
-    .e2e-chip.icon-chip {
-        background: transparent;
-        border: none;
-    }
-
-    .e2e-chip.icon-chip.chip-active {
-        background: rgba(251, 191, 36, 0.12);
-        border: 1px solid rgba(251, 191, 36, 0.35);
-        border-radius: var(--radius-pill);
     }
 
     /* ---------- back button (ChatWindow.jsx header) ---------- */
@@ -790,11 +756,6 @@ html.native .msg-info-panel {
 
     .message-bubble {
         max-width: 82%;
-        box-shadow: none;
-    }
-
-    .message-row.mine .message-bubble {
-        background: var(--accent);
         box-shadow: none;
     }
 
@@ -956,11 +917,6 @@ html.native .msg-info-panel {
 
 @media (max-width: 720px) {
 
-    .chip-btn {
-        width: 36px;
-        height: 36px;
-    }
-
     .bubble-actions-btn {
         width: 34px;
         height: 34px;
@@ -993,15 +949,19 @@ html.native .msg-info-panel {
 
 /* 16px input font keeps iOS Safari from auto-zooming */
 
-.chat-input-field {
-    font-size: 16px;
-}
+@media (max-width: 720px) {
 
-/* Keep the send circle reachable next to the keyboard */
+    .chat-input-field {
+        font-size: 16px;
+    }
 
-.send-btn {
-    width: 44px;
-    height: 44px;
+    /* Keep the send circle reachable next to the keyboard */
+
+    .send-btn {
+        width: 44px;
+        height: 44px;
+    }
+
 }
 
 html {

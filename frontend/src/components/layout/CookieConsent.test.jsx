@@ -38,7 +38,7 @@ describe("CookieConsent", () => {
         renderConsent();
 
         fireEvent.click(
-            screen.getByRole("button", { name: "Got it" }),
+            screen.getByRole("button", { name: "OK" }),
         );
 
         expect(JSON.parse(localStorage.getItem(CONSENT_KEY)).v).toBe(1);

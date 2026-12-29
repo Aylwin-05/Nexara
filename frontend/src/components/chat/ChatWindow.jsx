@@ -873,59 +873,52 @@ export default function ChatWindow({
 
                 <div className="chat-header-actions">
 
-                    <span
-                        className="e2e-chip icon-chip header-extra"
-                        title="Starred messages"
-                    >
-                        <button
-                            type="button"
-                            className="chip-btn"
-                            onClick={() =>
-                                setStarredOpen(true)
+                    <span className="e2e-chip" title="End-to-end encrypted">
+
+                        <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <rect x="3" y="11" width="18" height="11" rx="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                        </svg>
+
+                        End-to-end encrypted
+
+                    </span>
+
+                    <button
+                        type="button"
+                        className="icon-btn header-extra"
+                        aria-label="Search messages"
+                        title="Search messages"
+                        onClick={() => {
+                            setShowSearch(v => !v);
+                            if (showSearch) {
+                                handleCloseSearch();
                             }
+                        }}
+                    >
+                        <svg
+                            width="20"
+                            height="20"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
                         >
-                            <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            >
-                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-                            </svg>
-                        </button>
-                    </span>
-
-                    <span className="e2e-chip icon-chip header-extra" title="Search messages">
-
-                        <button
-                            type="button"
-                            className="chip-btn"
-                            onClick={() => {
-                                setShowSearch(v => !v);
-                                if (showSearch) {
-                                    handleCloseSearch();
-                                }
-                            }}
-                        >
-                            <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            >
-                                <circle cx="11" cy="11" r="7" />
-                                <path d="m21 21-4.35-4.35" />
-                            </svg>
-                        </button>
-                    </span>
+                            <circle cx="11" cy="11" r="7" />
+                            <path d="m21 21-4.35-4.35" />
+                        </svg>
+                    </button>
 
                     {showSearch && (
 
@@ -934,6 +927,7 @@ export default function ChatWindow({
                             <input
                                 className="chat-search-input"
                                 type="text"
+                                aria-label="Search in conversation"
                                 placeholder={`Search "${isGroup ? groupName : otherUser.display_name}"`}
                                 value={searchInput}
                                 autoFocus
@@ -1024,51 +1018,45 @@ export default function ChatWindow({
                     {!isGroup && otherUser?.id && (
 
                         <>
-                            <span
-                                className="e2e-chip icon-chip"
+                            <button
+                                type="button"
+                                className="icon-btn"
+                                aria-label="Voice call"
                                 title="Voice call (end-to-end encrypted)"
+                                disabled={
+                                    Boolean(activeCall?.callId)
+                                }
+                                onClick={() =>
+                                    startCall(
+                                        conversation.id,
+                                        "voice",
+                                        otherUser.id,
+                                        otherUser.display_name,
+                                    )
+                                }
                             >
-                                <button
-                                    type="button"
-                                    className="chip-btn"
-                                    disabled={
-                                        Boolean(activeCall?.callId)
-                                    }
-                                    onClick={() =>
-                                        startCall(
-                                            conversation.id,
-                                            "voice",
-                                            otherUser.id,
-                                            otherUser.display_name,
-                                        )
-                                    }
-                                >
-                                    <CallIcon video={false} />
-                                </button>
-                            </span>
+                                <CallIcon video={false} />
+                            </button>
 
-                            <span
-                                className="e2e-chip icon-chip"
+                            <button
+                                type="button"
+                                className="icon-btn"
+                                aria-label="Video call"
                                 title="Video call (end-to-end encrypted)"
+                                disabled={
+                                    Boolean(activeCall?.callId)
+                                }
+                                onClick={() =>
+                                    startCall(
+                                        conversation.id,
+                                        "video",
+                                        otherUser.id,
+                                        otherUser.display_name,
+                                    )
+                                }
                             >
-                                <button
-                                    type="button"
-                                    className="chip-btn"
-                                    disabled={
-                                        Boolean(activeCall?.callId)
-                                    }
-                                    onClick={() =>
-                                        startCall(
-                                            conversation.id,
-                                            "video",
-                                            otherUser.id,
-                                            otherUser.display_name,
-                                        )
-                                    }
-                                >
-                                    <CallIcon video />
-                                </button>
-                            </span>
+                                <CallIcon video />
+                            </button>
 
                         </>
 
@@ -1077,41 +1065,6 @@ export default function ChatWindow({
                     {!isGroup && otherUser?.id && (
 
                         <>
-                            <span
-                                className={
-                                    blocked
-                                        ? "e2e-chip icon-chip chip-active header-extra"
-                                        : "e2e-chip icon-chip header-extra"
-                                }
-                                title={
-                                    blocked
-                                        ? "Unblock this user"
-                                        : "Block this user"
-                                }
-                            >
-                                <button
-                                    type="button"
-                                    className="chip-btn"
-                                    disabled={blockBusy}
-                                    onClick={() =>
-                                        setBlockConfirm(v => !v)
-                                    }
-                                >
-                                    <svg
-                                        width="14"
-                                        height="14"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                    >
-                                        <circle cx="12" cy="12" r="10" />
-                                        <path d="M4.93 4.93l14.14 14.14" />
-                                    </svg>
-                                </button>
-                            </span>
 
                             {blockConfirm && !blocked && (
 
@@ -1163,29 +1116,6 @@ export default function ChatWindow({
 
                     )}
 
-                    <span
-                        className={
-                            conversation.disappear_after_seconds
-                                ? "e2e-chip icon-chip chip-active header-extra"
-                                : "e2e-chip icon-chip header-extra"
-                        }
-                        title={
-                            conversation.disappear_after_seconds
-                                ? "Disappearing messages on"
-                                : "Disappearing messages"
-                        }
-                    >
-                        <button
-                            type="button"
-                            className="chip-btn"
-                            onClick={() =>
-                                setShowTimerMenu(v => !v)
-                            }
-                        >
-                            <TimerIcon />
-                        </button>
-                    </span>
-
                     {showTimerMenu && (
 
                         <div className="timer-menu">
@@ -1233,83 +1163,8 @@ export default function ChatWindow({
 
                     )}
 
-                    <span className="e2e-chip" title="Signal protocol, end-to-end encrypted">
-
-                        <svg
-                            width="15"
-                            height="15"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <rect x="3" y="11" width="18" height="11" rx="2" />
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                        </svg>
-
-                        E2E
-
-                    </span>
-
-                    <span
-                        className="e2e-chip icon-chip header-extra"
-                        title={
-                            isGroup
-                                ? "Group info"
-                                : "Delete chat"
-                        }
-                    >
-                        <button
-                            type="button"
-                            className="chip-btn"
-                            onClick={() =>
-                                isGroup
-                                    ? setGroupInfoOpen(true)
-                                    : setDeleteOpen(true)
-                            }
-                        >
-                            {isGroup ? (
-                                <svg
-                                    width="15"
-                                    height="15"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <circle cx="18" cy="5" r="3" />
-                                    <circle cx="6" cy="12" r="3" />
-                                    <circle cx="18" cy="19" r="3" />
-                                    <path d="m8.59 13.51 6.83 3.98" />
-                                    <path d="m15.41 6.51-6.82 3.98" />
-                                </svg>
-                            ) : (
-                                <svg
-                                    width="14"
-                                    height="14"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <path d="M3 6h18" />
-                                    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                                    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-                                </svg>
-                            )}
-                        </button>
-                    </span>
-
-                    {/* -------- mobile ⋮ overflow menu --------
-                        Holds every non-call header action on
-                        phones; the chips above keep desktop
-                        layout unchanged. */}
+                    {/* ⋮ overflow menu: holds every non-call
+                        header action on desktop and phones. */}
 
                     <button
                         type="button"
@@ -1387,7 +1242,11 @@ export default function ChatWindow({
                                         className="kebab-item"
                                         disabled={blockBusy}
                                         onClick={() => {
-                                            setBlockConfirm(v => !v);
+                                            if (blocked) {
+                                                handleToggleBlock();
+                                            } else {
+                                                setBlockConfirm(v => !v);
+                                            }
                                             setKebabOpen(false);
                                         }}
                                     >

@@ -28,10 +28,8 @@ export default function CookieConsent() {
             aria-label="Cookie notice"
         >
             <p className="cookie-consent-text">
-                Nexara only stores a strictly-necessary authentication cookie
-                and local-storage entries for your keys and preferences. No
-                tracking. See our{" "}
-                <Link to="/privacy">Privacy Policy</Link> and{" "}
+                Necessary cookies and local storage only. No tracking. See
+                our <Link to="/privacy">Privacy Policy</Link> and{" "}
                 <Link to="/terms">Terms of Service</Link>.
             </p>
             <button
@@ -39,7 +37,7 @@ export default function CookieConsent() {
                 className="cookie-consent-btn"
                 onClick={accept}
             >
-                Got it
+                OK
             </button>
         </aside>
     );

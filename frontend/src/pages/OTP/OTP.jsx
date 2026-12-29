@@ -485,16 +485,6 @@ export default function OTP() {
 
                 <ServerConfig />
 
-                <div className="auth-orbs" aria-hidden="true">
-
-                    <div className="orb orb-a" />
-
-                    <div className="orb orb-b" />
-
-                    <div className="orb orb-c" />
-
-                </div>
-
                 <div className="auth-card-wrap otp-wrap">
 
                     <div className="auth-card">
@@ -713,16 +703,6 @@ export default function OTP() {
     return (
 
         <div className="auth-bg">
-
-            <div className="auth-orbs" aria-hidden="true">
-
-                <div className="orb orb-a" />
-
-                <div className="orb orb-b" />
-
-                <div className="orb orb-c" />
-
-            </div>
 
             <div className="auth-card-wrap otp-wrap">
 
