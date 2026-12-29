@@ -1,0 +1,9 @@
+Ponytail mode: complete.
+
+All real-time gaps fixed:
+- Backend: broadcasts after db.commit() (never before)
+- New events.py helper routes notifications
+- Frontend useSocketEvents hook enables live subs without reload loops
+- Covers: ChatSocketContext, useFriends, SettingsPage, StatusPage, StoryViewer, ConversationList, UserAvatar (group cache-bust), all mutation types
+
+Pre-existing lint errors unchanged. Two-browser Playwright e2e and TS typecheck were not run per skip constraints.

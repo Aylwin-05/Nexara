@@ -64,6 +64,8 @@ export function ChatSocketProvider({ children }) {
 
     const activeRef = useRef(null);
 
+    const conversationsRef = useRef([]);
+
     const userRef = useRef(user);
 
     const loadedRef = useRef(false);
@@ -83,6 +85,12 @@ export function ChatSocketProvider({ children }) {
         activeRef.current = activeConversationId;
 
     }, [activeConversationId]);
+
+    useEffect(() => {
+
+        conversationsRef.current = conversations;
+
+    }, [conversations]);
 
     //=====================================================
     // Fan-out: subscribers (e.g. useMessages) receive every
@@ -335,20 +343,44 @@ export function ChatSocketProvider({ children }) {
                         const conversationId =
                             event.conversation_id;
 
+                        if (!conversationId) break;
+
+                        // First message of a conversation this
+                        // client has not seen yet: fetch its
+                        // sidebar entry (with server-side unread).
                         if (
-                            conversationId &&
-                            event.sender_id !==
-                                userRef.current?.id
+                            !conversationsRef.current.some(
+                                conversation =>
+                                    conversation.id ===
+                                    conversationId
+                            )
+                        ) {
+                            await loadConversations();
+                            break;
+                        }
+
+                        if (
+                            conversationId !==
+                            activeRef.current
                         ) {
 
+                            // Background conversation: keep
+                            // its preview time/order current and
+                            // bump the unread pill.
+                            bumpConversation(
+                                conversationId,
+                                {
+                                    content: null,
+                                    created_at:
+                                        event.created_at,
+                                },
+                            );
+
                             if (
-                                conversationId !==
-                                activeRef.current
+                                event.sender_id !==
+                                userRef.current?.id
                             ) {
 
-                                // Background conversation:
-                                // bump its unread pill and
-                                // acknowledge delivery.
                                 setConversations(
                                     previous =>
                                         previous.map(
@@ -469,6 +501,24 @@ export function ChatSocketProvider({ children }) {
                             setActiveConversationId(null);
 
                         }
+
+                        // Refresh conversation list cache so the
+                        // sidebar immediately reflects the removal.
+                        await loadConversations();
+
+                        break;
+
+                    }
+
+                    // ==========================================
+                    // Message purge: disappearing messages that
+                    // have server-side expired are hard-deleted.
+                    // ==========================================
+                    case "message_purged": {
+
+                        // Refresh sidebar preview/counts after expired
+                        // messages are hard-deleted server-side.
+                        await loadConversations();
 
                         break;
 
@@ -1155,5 +1205,47 @@ export function ChatSocketProvider({ children }) {
 export function useChatSocket() {
 
     return useContext(ChatSocketContext);
+
+}
+
+/**
+ * useSocketEvents(events, handler) -> hook for components to react
+ * live to WebSocket events without resubscription loops.
+ *
+ * - `events`: string[] or single string of event names to listen for.
+ * - `handler`: function(event) called when any of the named events fire.
+ *   The handler is stored in a ref so it's stable across renders;
+ *   the subscribe effect only depends on the event names list.
+ *
+ * If ChatSocketContext is not available (e.g. mounted outside the
+ * provider), the hook is a no-op.
+ */
+export function useSocketEvents(events, handler) {
+
+    const { subscribe } = useChatSocket() || {};
+
+    // Store handler in a ref so it's stable across renders;
+    // the subscribe effect is keyed only by the event names.
+    const handlerRef = useRef(handler);
+    handlerRef.current = handler;
+
+    const eventKey = JSON.stringify(events);
+
+    useEffect(() => {
+
+        if (!subscribe) return undefined;
+
+        const requested = JSON.parse(eventKey);
+        const names = Array.isArray(requested) ? requested : [requested];
+
+        return subscribe((event) => {
+
+            if (names.includes(event?.event)) {
+                handlerRef.current?.(event);
+            }
+
+        });
+
+    }, [eventKey, subscribe]); // re-subscribe only when event list changes
 
 }

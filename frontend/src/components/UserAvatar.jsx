@@ -64,6 +64,21 @@ export function bustAvatarCache(userId) {
     );
 }
 
+export function bustGroupAvatarCache(userId) {
+    const groupKey = `group:${userId}`;
+    const cached = avatarCache.get(groupKey);
+
+    if (cached?.url) {
+        URL.revokeObjectURL(cached.url);
+    }
+
+    avatarCache.delete(groupKey);
+
+    window.dispatchEvent(
+        new CustomEvent("avatar-updated", { detail: userId })
+    );
+}
+
 export default function UserAvatar({
     user,
     className = "",

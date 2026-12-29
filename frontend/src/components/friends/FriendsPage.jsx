@@ -310,7 +310,7 @@ export default function FriendsPage({
 
                                     <small>
 
-                                        {user.email}
+                                        @{user.username}
 
                                     </small>
 

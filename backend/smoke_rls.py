@@ -7,10 +7,13 @@ paths — not direct SQL.
 
 Configurable through env vars so it runs both locally (Windows dev
 backend) and in CI (Linux, test stack):
-  RLS_BASE_URL    API base URL          default http://localhost:8000/api/v1
-  RLS_OTP_LOG     file the backend logs "[DEV] OTP" to
-  RLS_PSQL        psql binary path      default auto-detect
-  RLS_PURGE_WAIT  seconds to wait for the purge tick (default 65)
+  RLS_BASE_URL      API base URL          default http://localhost:8000/api/v1
+  RLS_OTP_LOG       file the backend logs "[DEV] OTP" to
+  RLS_PSQL          psql binary path      default auto-detect
+  RLS_PURGE_WAIT    seconds to wait for the purge tick (default 65)
+  RLS_ADMIN_USER    schema owner used to backdate expires_at (default nexara)
+  RLS_ADMIN_PASSWORD its password; purge assertion is skipped when unset
+  RLS_DB            database name         default nexara
 """
 
 import os
@@ -19,19 +22,19 @@ import random
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 import uuid
 
 import httpx
 
 BASE = os.environ.get("RLS_BASE_URL", "http://localhost:8000/api/v1")
-LOG = os.environ.get(
-    "RLS_OTP_LOG",
-    r"C:\Users\dell\AppData\Local\Temp\opencode\nexara-backend.log",
-)
+LOG = os.environ.get("RLS_OTP_LOG", os.path.join(tempfile.gettempdir(), "nexara-backend.log"))
 PSQL = os.environ.get("RLS_PSQL", shutil.which("psql") or "")
 PURGE_WAIT = int(os.environ.get("RLS_PURGE_WAIT", "65"))
-DEV_ONLY_PASSWORD = os.environ.get("PGPASSWORD", "DEV_ONLY_CHANGE_ME")
+ADMIN_USER = os.environ.get("RLS_ADMIN_USER", "nexara")
+ADMIN_PASSWORD = os.environ.get("RLS_ADMIN_PASSWORD", "")
+RLS_DB = os.environ.get("RLS_DB", "nexara")
 
 otp_pattern = re.compile(r"\[DEV\] OTP for (.+?): (\d{6})")
 
@@ -162,10 +165,10 @@ with httpx.Client(base_url=BASE, timeout=15) as c:
     r = c.get(f"/messages/{cid}", headers=headers(tokC))
     msgsC = r.json() if isinstance(r.json(), list) else r.json().get("messages", [])
     countC = len(msgsC)
-    print(
-        f"[+] C (non-member) read status={r.status_code}  count={countC}  "
-        f"(expect empty/404)  {'✓' if countC == 0 or r.status_code == 404 else '✗ FAIL'}"
+    assert countC == 0 or r.status_code in (403, 404), (
+        f"non-member C saw {countC} messages (status {r.status_code})"
     )
+    print(f"[+] C (non-member) sees no messages (status={r.status_code})  ✓")
 
     # ---- A sends a disappearing message (expires_in = 3 s) -----------
     disappearing_body = {
@@ -182,34 +185,37 @@ with httpx.Client(base_url=BASE, timeout=15) as c:
     if r.status_code == 200:
         disappearing_id = r.json()["id"]
         print(f"[+] disappearing message_id = {disappearing_id}")
-        # Fast-forward expires_at via direct SQL so we don't wait 60 s.
-        env_full = {
-            **os.environ,
-            "PGPASSWORD": DEV_ONLY_PASSWORD,
-        }
-        subprocess.run(
-            [
-                PSQL,
-                "-h",
-                "localhost",
-                "-U",
-                "nexara_app",
-                "-d",
-                "nexara",
-                "-tAc",
-                f"UPDATE messages SET expires_at = now() - interval '1 minute' "
-                f"WHERE id = '{disappearing_id}';",
-            ],
-            env=env_full,
-            capture_output=True,
-            timeout=8,
-        )
-        print(f"[+] Set expires_at to past; waiting {PURGE_WAIT} s for purge tick...")
-        time.sleep(PURGE_WAIT)
-        r2 = c.get(f"/messages/{cid}", headers=headers(tokA))
-        all_msgs = r2.json() if isinstance(r2.json(), list) else r2.json().get("messages")
-        still_there = [m for m in all_msgs if m.get("id") == disappearing_id]
-        print(f"[+] Purge: disappeared={'✓' if len(still_there) == 0 else '✗ still present'}")
+        if ADMIN_PASSWORD and PSQL:
+            # Backdate expires_at via direct SQL as the schema owner (RLS
+            # blocks an unscoped UPDATE as nexara_app) so we don't wait 60 s.
+            env_full = {**os.environ, "PGPASSWORD": ADMIN_PASSWORD}
+            subprocess.run(
+                [
+                    PSQL,
+                    "-h",
+                    "localhost",
+                    "-U",
+                    ADMIN_USER,
+                    "-d",
+                    RLS_DB,
+                    "-tAc",
+                    f"UPDATE messages SET expires_at = now() - interval '1 minute' "
+                    f"WHERE id = '{disappearing_id}';",
+                ],
+                env=env_full,
+                capture_output=True,
+                timeout=8,
+                check=True,
+            )
+            print(f"[+] Set expires_at to past; waiting {PURGE_WAIT} s for purge tick...")
+            time.sleep(PURGE_WAIT)
+            r2 = c.get(f"/messages/{cid}", headers=headers(tokA))
+            all_msgs = r2.json() if isinstance(r2.json(), list) else r2.json().get("messages")
+            still_there = [m for m in all_msgs if m.get("id") == disappearing_id]
+            assert not still_there, "expired disappearing message was not purged"
+            print("[+] Purge: disappeared  ✓")
+        else:
+            print("[+] Purge check skipped (set RLS_ADMIN_PASSWORD + psql to enable)")
 
     # ---- WebSocket connect as A (verifies set_config path) -----------
     import websocket  # websocket-client (pip installed in test env)

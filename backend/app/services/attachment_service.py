@@ -480,3 +480,22 @@ class AttachmentService:
             value /= 1024
 
         return f"{value:.2f} PB"
+    # ==========================================================
+    # Signed URL (cloud storage only)
+    # ==========================================================
+
+    def get_signed_url(
+        self,
+        attachment: Attachment,
+    ) -> str | None:
+        if STORAGE_BACKEND == "local":
+            return None
+        if is_cloud_storage():
+            return generate_signed_url(
+                bucket_name="",
+                object_key=attachment.storage_path,
+                expires_seconds=STORAGE_URL_EXPIRES_SECONDS or 3600,
+            )
+        return None
+
+

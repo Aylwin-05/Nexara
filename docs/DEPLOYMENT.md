@@ -22,7 +22,8 @@ Required in production (the backend **fails fast** if these are wrong or missing
 
 - `SECRET_KEY` — `python -c "import secrets; print(secrets.token_urlsafe(48))"`
 - `TURN_SECRET` — `openssl rand -hex 32`
-- `POSTGRES_PASSWORD`, `BACKUP_PASSPHRASE`
+- `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, `BACKUP_PASSPHRASE`
+- `DOMAIN` — bare domain used for ACME certificates and nginx TLS paths
 - `ALLOWED_HOSTS`, `CORS_ORIGINS`, `FRONTEND_URL` — your real domain(s)
 - `SMTP_*` — a working SMTP account (Gmail App Password recommended)
 - `REDIS_URL` — `redis://redis:6379/0`
@@ -60,11 +61,12 @@ Differences:
    without the cert mount) so ACME challenges answer.
 2. `docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm certbot`
    (the env supplies your domain/email context).
-3. Revert to `nginx.prod.conf` (which expects
-   `/etc/letsencrypt/live/$domain/fullchain.pem`) and restart nginx.
+3. Revert to `nginx.prod.conf` and restart nginx.
 
-`$domain` in `nginx.prod.conf` is a literal placeholder — substitute your domain in a
-fork/mount of the file (it is not shell-substituted).
+`nginx.prod.conf` is mounted as an nginx template (`/etc/nginx/templates/default.conf.template`),
+and the container entrypoint runs `envsubst` with the `DOMAIN` env var, so
+`${DOMAIN}` resolves in `/etc/letsencrypt/live/${DOMAIN}/`. `DOMAIN` and
+`POSTGRES_APP_PASSWORD` are required by `docker-compose.prod.yml`.
 
 ## 4. Backups
 

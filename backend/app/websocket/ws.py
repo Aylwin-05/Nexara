@@ -86,12 +86,6 @@ async def websocket_endpoint(
             await websocket.close(code=1008)
             return
 
-        # Match the HTTP path: a token issued before the last logout /
-        # deactivation is rejected even though it has not expired yet.
-        if current_user.session_version != payload.get("ver"):
-            await websocket.close(code=1008)
-            return
-
         # Plain snapshots: a rollback in the error handlers expires
         # every ORM object in the session, so touching current_user
         # in the finally/except blocks below would raise

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import "./StatusPage.css";
 
 import { useAuth } from "../../context/AuthContext";
-import { useChatSocket } from "../../context/ChatSocketContext";
+import { useChatSocket, useSocketEvents } from "../../context/ChatSocketContext";
 import UserAvatar from "../UserAvatar";
 import { useAndroidBack } from "../../utils/androidBack";
 import StoryComposer from "./StoryComposer";
@@ -93,6 +93,17 @@ export default function StatusPage() {
         void refreshStories();
 
     }, []);
+
+    //======================================================
+    // Live: subscribe to story events so the status page
+    // updates in real time without reload.
+    //======================================================
+
+    useSocketEvents(
+        ["story.new", "story.deleted", "story.viewed",
+         "story_reaction_changed"],
+        () => void refreshStories()
+    );
 
     if (!user) return null;
 

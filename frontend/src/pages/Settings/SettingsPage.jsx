@@ -21,6 +21,8 @@ import { signalKeyStore } from "../../crypto/signal/keyStore";
 
 import { useAuth } from "../../context/AuthContext";
 
+import { useSocketEvents } from "../../context/ChatSocketContext";
+
 import { getTheme, setTheme } from "../../utils/theme";
 
 import {
@@ -250,6 +252,17 @@ export default function SettingsPage() {
             );
 
     }, []);
+
+    //======================================================
+    // Live: subscribe to socket events so the settings UI
+    // updates in real time without reload.
+    //======================================================
+
+    useSocketEvents(
+        ["friends_changed", "blocks_changed", "privacy_changed",
+         "user_updated", "two_fa_changed"],
+        () => loadData()
+    );
 
     async function handlePrivacyChange(field, value) {
 

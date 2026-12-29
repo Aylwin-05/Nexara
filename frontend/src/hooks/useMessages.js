@@ -1034,6 +1034,31 @@ export default function useMessages(
                             break;
 
                         //--------------------------------------------------
+                        // Expired disappearing messages were purged
+                        // server-side: evict them from the open chat.
+                        //--------------------------------------------------
+
+                        case "message_purged": {
+
+                            const purgedIds = new Set(
+                                (event.message_ids || []).map(String)
+                            );
+
+                            if (purgedIds.size) {
+
+                                setMessages(previous =>
+                                    previous.filter(
+                                        m => !purgedIds.has(String(m.id))
+                                    )
+                                );
+
+                            }
+
+                            break;
+
+                        }
+
+                        //--------------------------------------------------
                         // Typing
                         //--------------------------------------------------
 
@@ -1674,7 +1699,7 @@ try {
 
         return unsubscribe;
 
-    }, [conversation?.id]);
+    }, [conversation?.id, user?.id]);
 
     //------------------------------------------------------
     // Disappearing messages: drop messages locally when their

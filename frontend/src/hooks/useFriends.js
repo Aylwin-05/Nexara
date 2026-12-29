@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { getApiErrorDetail } from "../utils/errors";
+import { useSocketEvents } from "../context/ChatSocketContext";
 import friendService from "../services/friendService";
 
 export default function useFriends() {
@@ -32,6 +33,18 @@ export default function useFriends() {
         loadData();
 
     }, []);
+
+    //======================================================
+    // Live: subscribe to friends_changed so the sidebar
+    // updates instantly when friends are added/removed/
+    // requests accepted or rejected — no page reload needed.
+    //======================================================
+
+    useSocketEvents(["friends_changed"], (event) => {
+
+        loadData();
+
+    });
 
     async function loadData() {
 

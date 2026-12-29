@@ -60,7 +60,10 @@ async function getVapidPublicKey() {
 
 async function getRegistration() {
 
-    return navigator.serviceWorker.register(SW_PATH);
+    // Always revalidate sw.js so updated push handlers ship on the next visit.
+    return navigator.serviceWorker.register(SW_PATH, {
+        updateViaCache: "none",
+    });
 
 }
 

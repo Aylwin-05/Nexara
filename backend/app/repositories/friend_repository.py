@@ -130,11 +130,12 @@ class FriendRepository(BaseRepository):
         email: str,
     ):
 
+        escaped = email.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         result = await self.execute(
             select(User)
             .where(
                 User.id != current_user_id,
-                User.email.ilike(f"%{email}%"),
+                User.email.ilike(f"%{escaped}%", escape="\\"),
             )
             .order_by(User.email)
             .limit(20)

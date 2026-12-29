@@ -25,6 +25,7 @@ from app.schemas.message import (
 from app.services.attachment_service import AttachmentService
 from app.services.message_service import MessageService
 from app.websocket.connection_manager import manager
+from app.websocket.events import notify_conversation
 from fastapi import (
     APIRouter,
     Depends,
@@ -680,6 +681,13 @@ async def upsert_sync_envelope(
 
         await db.commit()
 
+        # Broadcast sync envelope update so other devices can fetch the copy.
+        await notify_conversation(
+            message.conversation_id,
+            "message_sync_updated",
+            {"message_id": str(message.id)},
+        )
+
         message = await message_repository.reload_with_relations(message.id)
 
         return serialize_message(message)
@@ -847,8 +855,8 @@ async def search_messages(
             Message.conversation_id == conversation_id,
             Message.deleted_for_everyone.is_(False),
             or_(
-                Message.ciphertext.ilike(f"%{escaped}%"),
-                Message.message_type.ilike(f"%{escaped}%"),
+                Message.ciphertext.ilike(f"%{escaped}%", escape="\\"),
+                Message.message_type.ilike(f"%{escaped}%", escape="\\"),
             ),
         )
         .order_by(Message.created_at.desc())
@@ -896,6 +904,13 @@ async def pin_message(
         db.add(MessagePin(message_id=message_id, user_id=current_user.id))
     await db.commit()
 
+    # Broadcast message pinned so conversation participant lists update.
+    await notify_conversation(
+        message.conversation_id,
+        "message_pinned",
+        {"message_id": str(message.id), "user_id": str(current_user.id)},
+    )
+
     return {"success": True, "message": "Message pinned."}
 
 
@@ -921,6 +936,13 @@ async def unpin_message(
         )
     )
     await db.commit()
+
+    # Broadcast message unpinned so conversation UI updates.
+    await notify_conversation(
+        message.conversation_id,
+        "message_pinned",
+        {"message_id": str(message.id), "user_id": str(current_user.id), "unpinned": True},
+    )
 
     return {"success": True, "message": "Message unpinned."}
 
@@ -985,5 +1007,12 @@ async def mark_all_read(
     message_repo = MessageRepository(db)
     await message_repo.mark_all_read(conversation_id, current_user.id)
     await db.commit()
+
+    # Broadcast read-all so conversation unread counts update live.
+    await notify_conversation(
+        conversation_id,
+        "messages_read",
+        {"conversation_id": str(conversation_id), "user_id": str(current_user.id)},
+    )
 
     return {"success": True, "message": "All messages marked as read."}

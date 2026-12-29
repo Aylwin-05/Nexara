@@ -10,6 +10,7 @@ from app.dependencies.auth import get_current_user
 from app.dependencies.rate_limit import rate_limit
 from app.models.call_log import CallLog
 from app.models.user import User
+from app.websocket.events import notify_conversation
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -164,6 +165,21 @@ async def create_call_log(
     await db.commit()
     await db.refresh(log)
 
+    # Broadcast new call log entry so the call history updates live.
+    from app.websocket.events import notify_conversation
+
+    await notify_conversation(
+        conversation_id or current_user.id,
+        "call_log_updated",
+        {
+            "id": str(log.id),
+            "caller_id": str(current_user.id),
+            "receiver_id": str(receiver_id),
+            "call_type": call_type,
+            "status": log.status,
+        },
+    )
+
     return {"id": str(log.id), "status": log.status}
 
 
@@ -197,6 +213,21 @@ async def end_call_log(
         log.started_at = log.ended_at
 
     await db.commit()
+
+    # Broadcast call end so the call history updates live.
+    await notify_conversation(
+        log.conversation_id or current_user.id,
+        "call_log_updated",
+        {
+            "id": str(log.id),
+            "caller_id": str(log.caller_id),
+            "receiver_id": str(log.receiver_id),
+            "call_type": log.call_type,
+            "status": log.status,
+            "duration_seconds": log.duration_seconds,
+        },
+    )
+
     return {"success": True}
 
 

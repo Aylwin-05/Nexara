@@ -22,6 +22,7 @@ from app.schemas.attachment import (
 from app.schemas.message import SyncCopyUpsert
 from app.services.attachment_service import AttachmentService
 from app.websocket.connection_manager import manager
+from app.websocket.events import notify_conversation
 from fastapi import (
     APIRouter,
     Depends,
@@ -42,6 +43,7 @@ router = APIRouter(
 
 MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024
 ALLOWED_THUMBNAIL_TYPES = {"image/jpeg", "image/png", "image/webp"}
+ALLOWED_THUMBNAIL_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def _validate_thumbnail(upload: UploadFile) -> None:
@@ -51,7 +53,19 @@ def _validate_thumbnail(upload: UploadFile) -> None:
     plaintext), but they are still served back to every conversation
     participant, so the file must actually be an image and stay small.
     """
-    if upload.size is not None and upload.size > MAX_THUMBNAIL_BYTES:
+    suffix = Path(upload.filename or "").suffix.lower()
+    if suffix not in ALLOWED_THUMBNAIL_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail="Unsupported thumbnail extension. Use JPEG, PNG, or WebP.",
+        )
+
+    size = upload.size
+    if size is None:
+        upload.file.seek(0, 2)
+        size = upload.file.tell()
+        upload.file.seek(0)
+    if size > MAX_THUMBNAIL_BYTES:
         raise HTTPException(status_code=413, detail="Thumbnail exceeds 5 MB limit.")
 
     if upload.content_type and upload.content_type.lower() not in ALLOWED_THUMBNAIL_TYPES:
@@ -269,6 +283,13 @@ async def upload_thumbnail(
 
     await db.commit()
 
+    # Broadcast thumbnail update so conversation media gallery refreshes live.
+    await notify_conversation(
+        message.conversation_id,
+        "attachment_updated",
+        {"attachment_id": str(attachment.id), "message_id": str(message.id)},
+    )
+
     return {"success": True, "thumbnail_url": f"/api/v1/attachments/{attachment_id}/thumbnail"}
 
 
@@ -479,6 +500,13 @@ async def upsert_sync_blob(
     }
 
     await db.commit()
+
+    # Broadcast sync blob update so other devices can fetch the copy.
+    await notify_conversation(
+        message.conversation_id,
+        "attachment_sync_updated",
+        {"attachment_id": str(attachment.id), "message_id": str(message.id)},
+    )
 
     await db.refresh(attachment)
 

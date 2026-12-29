@@ -60,7 +60,8 @@ class UserRepository(BaseRepository):
         exclude_user_id: UUID | None = None,
     ) -> list[User]:
 
-        stmt = select(User).where(User.email.ilike(f"%{query}%"))
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        stmt = select(User).where(User.email.ilike(f"%{escaped}%", escape="\\"))
         if exclude_user_id is not None:
             stmt = stmt.where(User.id != exclude_user_id)
 

@@ -9,6 +9,7 @@ from app.models.user import User
 from app.repositories.friend_repository import FriendRepository
 from app.repositories.story_repository import StoryRepository
 from app.services.story_service import StoryService
+from app.websocket.events import notify_conversation
 from fastapi import (
     APIRouter,
     Depends,
@@ -139,9 +140,21 @@ async def react_to_story(
         if existing_reaction.emoji == req.emoji:
             await db.delete(existing_reaction)
             await db.commit()
+            # Tell participants the reaction was removed.
+            await notify_conversation(
+                story_id,
+                "story_reaction_changed",
+                {"story_id": str(story_id), "action": "removed", "emoji": None},
+            )
             return {"success": True, "action": "removed", "emoji": None}
         existing_reaction.emoji = req.emoji
         await db.commit()
+        # Tell participants the reaction was updated.
+        await notify_conversation(
+            story_id,
+            "story_reaction_changed",
+            {"story_id": str(story_id), "action": "updated", "emoji": req.emoji},
+        )
         return {"success": True, "action": "updated", "emoji": req.emoji}
 
     reaction = StoryReaction(
@@ -151,6 +164,12 @@ async def react_to_story(
     )
     db.add(reaction)
     await db.commit()
+    # Tell participants a new reaction was added.
+    await notify_conversation(
+        story_id,
+        "story_reaction_changed",
+        {"story_id": str(story_id), "action": "added", "emoji": req.emoji},
+    )
     return {"success": True, "action": "added", "emoji": req.emoji}
 
 
@@ -185,6 +204,12 @@ async def remove_story_reaction(
     if reaction:
         await db.delete(reaction)
         await db.commit()
+        # Tell participants the reaction was removed.
+        await notify_conversation(
+            story_id,
+            "story_reaction_changed",
+            {"story_id": str(story_id), "action": "removed"},
+        )
 
     return {"success": True, "action": "removed"}
 

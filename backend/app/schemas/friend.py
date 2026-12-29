@@ -75,8 +75,6 @@ class SearchUserResponse(BaseModel):
 
     id: UUID
 
-    email: str
-
     username: str
 
     display_name: str

@@ -1,14 +1,15 @@
 import json
 import logging
+import os
 import sys
 from datetime import datetime
+from logging.handlers import RotatingFileHandler
 
 from app.core.utc import UTC
 
 
 class JsonFormatter(logging.Formatter):
-    """
-    Structured (JSON-lines) formatter: machine-readable logs for
+    """Structured (JSON-lines) formatter: machine-readable logs for
     collection pipelines, with the human detail still present.
     """
 
@@ -24,7 +25,7 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
-def setup_logging(level: str | None = None, json_output: bool = True):
+def setup_logging(level: str | None = None, json_output: bool = True, log_file: str | None = None) -> logging.Logger:
     if level is None:
         from app.core.config import settings
 
@@ -32,14 +33,28 @@ def setup_logging(level: str | None = None, json_output: bool = True):
     root = logging.getLogger()
     root.setLevel(level.upper())
 
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(
+    # Console handler (stdout) — always present
+    console_handler = logging.StreamHandler(sys.stdout)
+    console_handler.setFormatter(
         JsonFormatter()
         if json_output
         else logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
     )
+    root.addHandler(console_handler)
 
-    root.handlers[:] = [handler]
+    # Optional file handler with rotation — writes to disk if log_file is set
+    if log_file:
+        os.makedirs(os.path.dirname(log_file) or ".", exist_ok=True)
+        file_handler = RotatingFileHandler(
+            log_file,
+            maxBytes=10_000_000,  # 10 MB per file
+            backupCount=5,        # keep 5 rotated files
+            encoding="utf-8",
+        )
+        file_handler.setFormatter(
+            JsonFormatter() if json_output else logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+        )
+        root.addHandler(file_handler)
 
     for noisy in (
         "httpx",

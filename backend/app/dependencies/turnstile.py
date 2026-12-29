@@ -20,8 +20,10 @@ logger = logging.getLogger("app.dependencies.turnstile")
 
 TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify"
 
-# Debug-only escape hatch; production always enforces the check.
-_DEV_SKIP = settings.DEBUG and settings.TURNSTILE_SECRET_KEY == ""
+# Development-only escape hatch; production always enforces the check.
+_DEV_SKIP = (
+    settings.APP_ENV == "development" and settings.DEBUG and settings.TURNSTILE_SECRET_KEY == ""
+)
 
 
 async def verify_turnstile(

@@ -52,6 +52,8 @@ async def block_user(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    from app.websocket.events import notify_users
+
     try:
         result = await _service(db).block_user(
             current_user,
@@ -63,6 +65,12 @@ async def block_user(
         await manager.invalidate_blocks(current_user.id)
         await manager.invalidate_blocks(request.user_id)
 
+        # Notify both users that the block list changed.
+        await notify_users(
+            [current_user.id, request.user_id],
+            "blocks_changed",
+            {"action": "blocked", "user_id": str(request.user_id)},
+        )
         return result
     except ValueError as e:
         raise HTTPException(
@@ -87,6 +95,8 @@ async def unblock_user(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    from app.websocket.events import notify_users
+
     try:
         result = await _service(db).unblock_user(
             current_user,
@@ -98,6 +108,12 @@ async def unblock_user(
         await manager.invalidate_blocks(current_user.id)
         await manager.invalidate_blocks(UUID(user_id))
 
+        # Notify both users that the block list changed.
+        await notify_users(
+            [current_user.id, UUID(user_id)],
+            "blocks_changed",
+            {"action": "unblocked", "user_id": str(UUID(user_id))},
+        )
         return result
     except ValueError as e:
         raise HTTPException(

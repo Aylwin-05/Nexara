@@ -95,18 +95,19 @@ async def _disappearing_messages_loop():
             await db.commit()
 
         if purged and bus.active:
+            by_conversation: dict[str, list[str]] = {}
+            for cid, mid in purged:
+                by_conversation.setdefault(str(cid), []).append(str(mid))
+
             from uuid import UUID
 
-            conv_ids = {str(cid) for cid, _ in purged}
-            msg_ids = {str(mid) for _, mid in purged}
-
-            for cid in conv_ids:
+            for cid, msg_ids in by_conversation.items():
                 await manager.broadcast(
                     UUID(cid),
                     {
                         "event": "message_purged",
                         "conversation_id": cid,
-                        "message_ids": list(msg_ids),
+                        "message_ids": msg_ids,
                     },
                 )
 

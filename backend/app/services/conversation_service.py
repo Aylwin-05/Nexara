@@ -22,6 +22,7 @@ from app.repositories.message_repository import (
     MessageRepository,
 )
 from app.websocket.connection_manager import manager
+from app.websocket.events import notify_conversation
 
 # Sentinel distinguishing "field not sent" from "field sent as null".
 _UNSET: object = object()
@@ -92,6 +93,9 @@ class ConversationService:
             # --------------------------------------
 
             await self.conversation_repository.commit()
+
+            # Broadcast conversation creation so the sidebar updates live.
+            await notify_conversation(conversation.id, "conversations_changed")
 
             return conversation
 
@@ -587,6 +591,9 @@ class ConversationService:
 
         await self.conversation_repository.commit()
 
+        # Broadcast member addition so the sidebar and group detail refresh live.
+        await notify_conversation(conversation.id, "conversations_changed")
+
         if added_users:
             # Cached peer sets are stale now - refresh them
             # everywhere so presence fan-out reaches the new
@@ -660,6 +667,9 @@ class ConversationService:
 
             await self.conversation_repository.commit()
 
+            # Conversation fully deleted - tell all participants.
+            await notify_conversation(conversation_id, "conversation_deleted")
+
             return {"status": "deleted"}
 
         if was_admin:
@@ -678,6 +688,16 @@ class ConversationService:
         await self.message_repository.create_message(message)
 
         await self.conversation_repository.commit()
+
+        # Tell participants the group member left.
+        await notify_conversation(
+            conversation_id,
+            "conversation_member_left",
+            {
+                "user_id": str(current_user.id),
+                "conversation_id": str(conversation_id),
+            },
+        )
 
         await manager.invalidate_members([row[0].user_id for row in remaining_rows])
 
@@ -790,6 +810,9 @@ class ConversationService:
 
         await self.conversation_repository.commit()
 
+        # Broadcast member removal so the sidebar and group detail refresh live.
+        await notify_conversation(conversation.id, "conversations_changed")
+
         members = await self.conversation_repository.get_participants(conversation_id)
 
         await manager.invalidate_members([row.user_id for row in members] + [user_id])
@@ -844,6 +867,9 @@ class ConversationService:
         await self.message_repository.create_message(message)
 
         await self.conversation_repository.commit()
+
+        # Broadcast admin change so the group detail sidebar refreshes live.
+        await notify_conversation(conversation.id, "conversations_changed")
 
         return {
             "user_id": str(user_id),
@@ -982,6 +1008,9 @@ class ConversationService:
         await self.message_repository.create_message(message)
 
         await self.conversation_repository.commit()
+
+        # Broadcast new member join so the sidebar and group detail refresh live.
+        await notify_conversation(conversation.id, "conversations_changed")
 
         members = await self.conversation_repository.get_participants(conversation.id)
 

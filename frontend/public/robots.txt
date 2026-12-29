@@ -1,2 +1,6 @@
 User-agent: *
+Allow: /privacy
+Allow: /terms
 Disallow: /
+
+Sitemap: https://nexara.app/sitemap.xml

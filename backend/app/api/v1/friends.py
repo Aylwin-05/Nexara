@@ -14,6 +14,7 @@ from app.schemas.friend import (
     SendFriendRequest,
 )
 from app.services.friend_service import FriendService
+from app.websocket.events import notify_conversation, notify_users
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -164,10 +165,21 @@ async def accept_friend_request(
     service = FriendService(repository)
 
     try:
-        return await service.accept_request(
+        friendship = await service.accept_request(
             request.friendship_id,
             current_user,
         )
+        # Notify the new friend and refresh conversations.
+        await notify_users(
+            [current_user.id, friendship.sender_id],
+            "friends_changed",
+            {"action": "accepted", "user_id": str(friendship.sender_id)},
+        )
+        await notify_conversation(
+            friendship.sender_id,  # they now share at least one conversation potentially
+            "conversations_changed",
+        )
+        return friendship
 
     except ValueError as e:
         raise HTTPException(
@@ -201,7 +213,13 @@ async def reject_friend_request(
             request.friendship_id,
             current_user,
         )
-
+        # Refresh the requester's conversation list so the
+        # "X removed you" banner clears immediately.
+        await notify_users(
+            [current_user.id, request.receiver_id],
+            "friends_changed",
+            {"action": "rejected", "user_id": str(current_user.id)},
+        )
         return FriendMessage(
             success=True,
             message="Friend request rejected.",
@@ -238,7 +256,12 @@ async def remove_friend(
             UUID(friendship_id),
             current_user,
         )
-
+        # Refresh both users' friend lists so the UI updates live.
+        await notify_users(
+            [current_user.id],
+            "friends_changed",
+            {"action": "removed", "user_id": str(current_user.id)},
+        )
         return FriendMessage(
             success=True,
             message="Friend removed successfully.",

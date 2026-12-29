@@ -7,12 +7,15 @@ import { logger } from "../utils/logger.js";
 // origin (Capacitor/WebView builds). Empty in the web app, which
 // keeps every URL relative exactly as before.
 //
-// Two sources, in priority order:
+// Sources, in priority order:
 //
 //  1. Runtime override ("nexara.server_url"), set from the gear on
 //     the login/OTP screens (components/common/ServerConfig).
 //  2. Build-time VITE_API_URL, baked in by Mobile/dev-build.ps1 or
-//     Mobile/prod-build.ps1.
+//     Mobile/prod-build.ps1. May hold a comma-separated candidate
+//     list (e.g. home Wi-Fi IP + phone-hotspot IP): at boot every
+//     candidate is probed in parallel and the first reachable one
+//     wins, so one APK works on several LANs without reinstalling.
 //
 // Build-time is the normal path and the intended default: the native
 // shell must never fall back to its own https://localhost asset
@@ -24,31 +27,77 @@ import { logger } from "../utils/logger.js";
 //
 // ponytail: a native install cannot repoint itself; add a signed
 // config or a QR-enrolled server if baked-only is ever required.
+const ENV_SERVERS = (import.meta.env.VITE_API_URL || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const OVERRIDE_SERVER = storageGet("nexara.server_url");
+
+let currentServer = OVERRIDE_SERVER || ENV_SERVERS[0] || "";
+
+let resolvePromise = null;
+
 export function getConfiguredServer() {
+    return currentServer;
+}
 
-    // Guarded: this runs at module scope, so a localStorage that
-    // throws (WebView storage disabled) would kill the app before
-    // it ever renders.
-    const override =
-        storageGet("nexara.server_url");
+// Any HTTP response — even a 404/405 — proves the host is alive.
+// Only a network error or the timeout means "unreachable".
+function probeServer(url) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
 
-    if (override) {
+    return fetch(`${url}/api/v1/auth/refresh`, {
+        method: "GET",
+        signal: controller.signal,
+    })
+        .then(() => true)
+        .catch(() => false)
+        .finally(() => clearTimeout(timer));
+}
 
-        return override;
+// Probe all candidates in parallel once per page load; first
+// reachable candidate in priority order wins. A single candidate
+// (or the web app's empty list) skips the network entirely.
+export function resolveServer() {
+
+    if (!resolvePromise) {
+
+        const candidates = [
+            ...new Set(
+                [OVERRIDE_SERVER, ...ENV_SERVERS].filter(Boolean)
+            ),
+        ];
+
+        resolvePromise = (async () => {
+
+            if (candidates.length > 1) {
+
+                const reachable =
+                    await Promise.all(candidates.map(probeServer));
+
+                const winner =
+                    candidates[reachable.indexOf(true)];
+
+                if (winner) {
+                    currentServer = winner;
+                }
+
+            }
+
+            return currentServer;
+
+        })();
 
     }
 
-    return (
-        import.meta.env.VITE_API_URL ||
-        ""
-    );
+    return resolvePromise;
 
 }
 
-const SERVER_URL = getConfiguredServer();
-
 const api = axios.create({
-    baseURL: `${SERVER_URL}/api/v1`,
+    baseURL: `${currentServer}/api/v1`,
     headers: {
         "Content-Type": "application/json",
     },
@@ -109,9 +158,11 @@ export async function refreshAccessToken() {
 
     refreshPromise = (async () => {
 
+        await resolveServer();
+
         const response =
             await axios.post(
-                `${SERVER_URL}/api/v1/auth/refresh`,
+                `${currentServer}/api/v1/auth/refresh`,
                 null,
                 {
                     withCredentials: true,
@@ -245,6 +296,10 @@ export function isAccessTokenExpired() {
 api.interceptors.request.use(
 
     async (config) => {
+
+        await resolveServer();
+
+        config.baseURL = `${currentServer}/api/v1`;
 
         if (isAccessTokenExpired()) {
 

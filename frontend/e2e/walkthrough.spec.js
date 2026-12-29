@@ -165,6 +165,13 @@ test("logged-in walkthrough: E2EE send, realtime receive, star, react, edit, sea
     const problems = [];
     for (const [name, page] of [["A", pageA], ["B", pageB]]) {
         page.on("pageerror", (err) => problems.push(`${name} pageerror: ${err.message}`));
+        page.on("console", (msg) => {
+            if (msg.type() !== "error") return;
+            const text = msg.text();
+            // Expected logged-out/rotation 401 probes are handled by the app.
+            if (text.includes("401")) return;
+            problems.push(`${name} console.error: ${text}`);
+        });
         page.on("requestfailed", (req) =>
             problems.push(`${name} requestfailed: ${req.method()} ${req.url()}`));
         page.on("response", (res) => {

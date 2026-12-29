@@ -14,6 +14,7 @@ const chatSocket = {
 
 vi.mock("../../context/ChatSocketContext", () => ({
     useChatSocket: () => chatSocket,
+    useSocketEvents: () => {},
 }));
 
 vi.mock("./ConversationItem", () => ({

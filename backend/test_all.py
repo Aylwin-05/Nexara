@@ -58,6 +58,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 from http_ece import decrypt as ece_decrypt
 from sqlalchemy import delete
@@ -5626,3 +5627,192 @@ def test_disappearing_messages_lazy_purge_on_fetch(api_client__ws):
     assert not any(m["id"] == msg_id for m in resp.json())
 
     print("DISAPPEARING-LAZY-PURGE: OK")
+
+
+# ======================================================================
+# Phase 1 launch-audit regressions (F-04..F-08)
+# ======================================================================
+
+
+def test_attachment_upload_requires_message_sender(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    (token_b, user_b) = _register(client, EMAIL_B)
+    conversation_id = _friend_and_conversation(client, token_a, user_b["id"], token_b)
+    message = _send_message(client, conversation_id, token_a)
+
+    denied = _upload_attachment(client, message["id"], token_b)
+    assert denied.status_code == 403, denied.text
+
+    allowed = _upload_attachment(client, message["id"], token_a)
+    assert allowed.status_code == 200, allowed.text
+
+
+def test_thumbnail_upload_validation(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    (token_b, user_b) = _register(client, EMAIL_B)
+    conversation_id = _friend_and_conversation(client, token_a, user_b["id"], token_b)
+    message = _send_message(client, conversation_id, token_a)
+    attachment_id = _upload_attachment(client, message["id"], token_a).json()["attachment"]["id"]
+    url = f"/api/v1/attachments/{attachment_id}/thumbnail"
+
+    oversized = client.post(
+        url,
+        headers=_auth(token_a),
+        files={
+            "thumbnail": (
+                "thumb.jpg",
+                b"\xff\xd8\xff" + b"\x00" * (5 * 1024 * 1024),
+                "image/jpeg",
+            )
+        },
+    )
+    assert oversized.status_code == 413, oversized.text
+
+    renamed = client.post(
+        url,
+        headers=_auth(token_a),
+        files={"thumbnail": ("thumb.exe", b"\xff\xd8\xff\xe0" + b"\x00" * 32, "image/jpeg")},
+    )
+    assert renamed.status_code == 415, renamed.text
+
+    disguised = client.post(
+        url,
+        headers=_auth(token_a),
+        files={"thumbnail": ("thumb.jpg", b"MZ" + b"\x00" * 64, "image/jpeg")},
+    )
+    assert disguised.status_code == 415, disguised.text
+
+    valid = client.post(
+        url,
+        headers=_auth(token_a),
+        files={"thumbnail": ("thumb.png", b"\x89PNG\r\n\x1a\n" + b"\x00" * 32, "image/png")},
+    )
+    assert valid.status_code == 200, valid.text
+
+
+def test_message_search_escapes_wildcards_and_is_rate_limited(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    (token_b, user_b) = _register(client, EMAIL_B)
+    conversation_id = _friend_and_conversation(client, token_a, user_b["id"], token_b)
+    sent = _send(client, conversation_id, token_a, content="needle 100%")
+    assert sent.status_code == 200, sent.text
+    other = _send(client, conversation_id, token_a, content="plain other")
+    assert other.status_code == 200, other.text
+
+    search = f"/api/v1/messages/search/{conversation_id}"
+    hit = client.get(search, params={"q": "needle"}, headers=_auth(token_b))
+    assert hit.status_code == 200, hit.text
+    assert hit.json()["count"] == 1
+
+    literal = client.get(search, params={"q": "100%"}, headers=_auth(token_b))
+    assert literal.status_code == 200, literal.text
+    assert literal.json()["count"] == 1
+
+    # If wildcards weren't escaped, "%" would match both messages.
+    wildcard = client.get(search, params={"q": "%"}, headers=_auth(token_b))
+    assert wildcard.status_code == 200, wildcard.text
+    assert wildcard.json()["count"] == 1
+
+    underscore = client.get(search, params={"q": "_"}, headers=_auth(token_b))
+    assert underscore.status_code == 200, underscore.text
+    assert underscore.json()["count"] == 0
+
+    statuses = [
+        client.get(search, params={"q": "needle"}, headers=_auth(token_b)).status_code
+        for _ in range(25)
+    ]
+    assert 429 in statuses
+
+
+def test_device_trust_scoped_to_self_or_friend(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    (token_b, user_b) = _register(client, EMAIL_B)
+    device_id = "trust-device-001"
+    reg = _register_device(client, token_a, device_id)
+    assert reg.status_code == 200, reg.text
+
+    payload = {"device_id": device_id, "trust_level": "trusted"}
+    denied = client.post("/api/v1/devices/trust", json=payload, headers=_auth(token_b))
+    assert denied.status_code == 404, denied.text
+
+    _friend(client, token_a, user_b["id"], token_b)
+    allowed = client.post("/api/v1/devices/trust", json=payload, headers=_auth(token_b))
+    assert allowed.status_code == 200, allowed.text
+
+    listed = client.get("/api/v1/devices/trust", headers=_auth(token_b))
+    assert listed.status_code == 200, listed.text
+    assert [t["device_id"] for t in listed.json()["trusts"]] == [device_id]
+
+    removed = client.delete(f"/api/v1/devices/trust/{device_id}", headers=_auth(token_b))
+    assert removed.status_code == 200, removed.text
+    assert client.get("/api/v1/devices/trust", headers=_auth(token_b)).json()["trusts"] == []
+
+
+# ======================================================================
+# Phase 2 hardening regressions (F-09..F-17)
+# ======================================================================
+
+
+def test_user_and_friend_search_minimal_fields_and_wildcards_escaped(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    (_token_b, user_b) = _register(client, EMAIL_B)
+
+    wildcard_users = client.get("/api/v1/users/search", params={"q": "%"}, headers=_auth(token_a))
+    assert wildcard_users.status_code == 200, wildcard_users.text
+    assert wildcard_users.json() == []
+
+    users = client.get("/api/v1/users/search", params={"q": "bob"}, headers=_auth(token_a))
+    assert users.status_code == 200, users.text
+    rows = users.json()
+    assert [row["id"] for row in rows] == [str(user_b["id"])]
+    assert "email" not in rows[0]
+    assert set(rows[0]) <= {
+        "id",
+        "username",
+        "display_name",
+        "avatar_url",
+        "online_status",
+    }
+
+    wildcard_friends = client.get(
+        "/api/v1/friends/search", params={"email": "%"}, headers=_auth(token_a)
+    )
+    assert wildcard_friends.status_code == 200, wildcard_friends.text
+    assert wildcard_friends.json() == []
+
+    friends = client.get("/api/v1/friends/search", params={"email": "bob"}, headers=_auth(token_a))
+    assert friends.status_code == 200, friends.text
+    friend_rows = friends.json()
+    assert [row["id"] for row in friend_rows] == [str(user_b["id"])]
+    assert "email" not in friend_rows[0]
+
+
+def test_user_search_rate_limited(api_client):
+    client = api_client
+    (token_a, _user_a) = _register(client, EMAIL_A)
+    statuses = [
+        client.get(
+            "/api/v1/users/search", params={"q": "nobody"}, headers=_auth(token_a)
+        ).status_code
+        for _ in range(35)
+    ]
+    assert 429 in statuses
+    assert 200 in statuses
+
+
+def test_ws_rejects_token_after_logout(api_client__ws):
+    client = api_client__ws
+    (token, _user) = _register__ws(client, EMAIL_A)
+    refresh = client.cookies.get("cc_refresh")
+    assert refresh
+    resp = client.post("/api/v1/auth/logout", json={"refresh_token": refresh})
+    assert resp.status_code == 200, resp.text
+
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws/me", subprotocols=["nexara." + token]):
+            pass

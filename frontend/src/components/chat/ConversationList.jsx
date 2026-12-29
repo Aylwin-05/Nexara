@@ -6,7 +6,7 @@ import ConversationItem from "./ConversationItem";
 import GroupModal from "./GroupModal";
 import JoinGroupModal from "./JoinGroupModal";
 
-import { useChatSocket } from "../../context/ChatSocketContext";
+import { useChatSocket, useSocketEvents } from "../../context/ChatSocketContext";
 
 export default function ConversationList({
 
@@ -33,6 +33,17 @@ export default function ConversationList({
         conversationLoadingMore,
         loadMoreConversations,
     } = useChatSocket();
+
+    //======================================================
+    // Live: subscribe to socket events so the conversation
+    // list updates in real time — group avatar, name, and
+    // member changes appear instantly without reload.
+    //======================================================
+
+    useSocketEvents(
+        ["conversations_changed", "group_avatar_changed"],
+        () => refreshConversations()
+    );
 
     const [showArchived, setShowArchived] =
         useState(false);

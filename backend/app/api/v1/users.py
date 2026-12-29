@@ -86,6 +86,26 @@ async def update_my_profile(
 
     await repository.commit()
 
+    # Notify that the user profile changed so UI refreshes live.
+    from app.websocket.events import notify_user
+
+    await notify_user(
+        current_user.id,
+        "user_updated",
+        {
+            "user": {
+                "id": str(updated_user.id),
+                "username": updated_user.username,
+                "display_name": updated_user.display_name,
+                "avatar_url": updated_user.avatar_url,
+                "bio": updated_user.bio,
+                "is_verified": updated_user.is_verified,
+                "online_status": updated_user.online_status,
+                "last_seen": updated_user.last_seen.isoformat() if updated_user.last_seen else None,
+            }
+        },
+    )
+
     return updated_user
 
 
@@ -214,6 +234,26 @@ async def upload_avatar(
     await repository.update_user(current_user)
 
     await repository.commit()
+
+    # Notify that the user avatar changed so UI refreshes live.
+    from app.websocket.events import notify_user
+
+    await notify_user(
+        current_user.id,
+        "user_updated",
+        {
+            "user": {
+                "id": str(current_user.id),
+                "username": current_user.username,
+                "display_name": current_user.display_name,
+                "avatar_url": current_user.avatar_url,
+                "bio": current_user.bio,
+                "is_verified": current_user.is_verified,
+                "online_status": current_user.online_status,
+                "last_seen": current_user.last_seen.isoformat() if current_user.last_seen else None,
+            }
+        },
+    )
 
     return current_user
 

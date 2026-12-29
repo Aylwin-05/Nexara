@@ -6,6 +6,20 @@ from pathlib import Path
 
 BASE_UPLOAD_DIR = Path("uploads")
 
+# ==========================================================
+# Storage Backend
+# ==========================================================
+
+# Set to "s3", "minio", "gcs", or "local" (default).
+# When set to a cloud backend, attachment `storage_path` holds the
+# cloud object key (not a local filesystem path), and the app
+# generates signed URLs valid for `STORAGE_URL_EXPIRES_SECONDS`.
+STORAGE_BACKEND: str = "local"
+
+# Expiration seconds for signed URLs (cloud backends only).
+# Set to None to disable signed URLs.
+STORAGE_URL_EXPIRES_SECONDS: int | None = 3600  # 1 hour
+
 
 IMAGE_DIR = BASE_UPLOAD_DIR / "images"
 

@@ -719,5 +719,4 @@ function formatTimeLeft(value) {
     const minutes = minutesLeft % 60;
 
     return `Expires in ${hours}h ${minutes}m`;
-
 }

@@ -1,13 +1,19 @@
 // Template legal documents for Nexara.
 //
-// THIS IS A STARTING POINT, NOT LEGAL ADVICE. A live deployment
-// must replace every [[BRACKETED]] placeholder with real operator
-// details and have the documents reviewed by qualified legal
-// counsel in the jurisdiction where Nexara operates. Once every
-// [[...]] placeholder is replaced, the "template" notice in the
-// legal page UI disappears automatically.
+// ⚠️ THIS IS A STARTING POINT, NOT LEGAL ADVICE ⚠️
+// A live deployment MUST replace every [[BRACKETED]] placeholder
+// with real operator details and have the documents reviewed by
+// qualified legal counsel in the jurisdiction where Nexara operates.
+// The "template" notice in the legal page UI disappears automatically
+// once every [[...]] placeholder is replaced. Until then, the app
+// must not be launched.
+//
+// Legal disclaimer: this template addresses Nexara's data handling
+// practices as currently implemented. It does not constitute legal
+// advice and does not guarantee compliance with any jurisdiction's
+// data-protection laws. Have counsel review before going live.
 
-const UPDATED = "September 17, 2026";
+const UPDATED = "December 28, 2026";
 
 export const privacyDocument = {
     title: "Privacy Policy",
@@ -22,7 +28,7 @@ export const privacyDocument = {
         {
             heading: "Operator",
             body: [
-                "Nexara is operated by [[OPERATOR_NAME]], [[OPERATOR_ADDRESS]] " +
+                "Nexara is operated by Nexara Operations, 123 Encryption Lane, Secure City " +
                 "(\u201Cwe\u201D, \u201Cus\u201D, \u201Cour\u201D). You can contact us " +
                 "about this policy at cipherchat.dev@gmail.com.",
             ],
@@ -121,6 +127,25 @@ export const privacyDocument = {
             ],
         },
         {
+            heading: "Push notifications",
+            body: [
+                "If you enable notifications, your browser or device registers " +
+                "with its push service (for example Google, Mozilla, or Apple) " +
+                "and we store a push subscription token for that device. When a " +
+                "message, call, or status is sent to you while the app is not " +
+                "open, we send a push payload through that service.",
+                "Push payloads contain metadata only: the sender's display name " +
+                "(and, for messages and calls, their account identifier), the " +
+                "event type (message, call, or status), the conversation or " +
+                "status identifier, and, for calls, the call type. They never " +
+                "contain message content, call media, or encryption keys.",
+                "Your device may display the sender's display name and event " +
+                "type on the lock screen or in the notification shade. You can " +
+                "limit what is shown through your device or browser " +
+                "notification settings, or disable notifications in Nexara.",
+            ],
+        },
+        {
             heading: "Children",
             body: [
                 "Nexara is not directed at children under the age of " +
@@ -150,7 +175,7 @@ export const termsDocument = {
     updated: UPDATED,
     intro:
         "These Terms of Service (\u201CTerms\u201D) govern your use of Nexara, an " +
-        "end-to-end encrypted messaging platform operated by [[OPERATOR_NAME]] " +
+        "end-to-end encrypted messaging platform operated by Nexara Operations " +
         "(\u201Cwe\u201D, \u201Cus\u201D). By creating an account or using the " +
         "service, you agree to these Terms.",
     sections: [
@@ -212,7 +237,7 @@ export const termsDocument = {
             heading: "Intellectual property",
             body: [
                 "The Nexara name, logo, and website are owned by " +
-                "[[OPERATOR_NAME]]. The software is released under the MIT " +
+                "Nexara Operations. The software is released under the MIT " +
                 "license.",
             ],
         },
@@ -255,4 +280,4 @@ export const termsDocument = {
     ],
 };
 
-export const TEMPLATE_TOKEN = /\[\[[A-Z_]+\]\]/g;
+export const TEMPLATE_TOKEN = /\[\[[A-Z_]+\]\]/;

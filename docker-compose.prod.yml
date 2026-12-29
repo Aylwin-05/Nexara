@@ -1,4 +1,15 @@
 services:
+  postgres:
+    # Only the compose network needs the database; never publish it.
+    ports: !override []
+    environment:
+      # The base file hardcodes the dev password; prod must use .env.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in production}"
+
+  redis:
+    # Only the compose network needs Redis; never publish it.
+    ports: !override []
+
   coturn:
     environment:
       TURN_SECRET: "${TURN_SECRET:?Set TURN_SECRET in production}"
@@ -6,6 +17,9 @@ services:
 
   backend:
     restart: always
+    # nginx proxies /api and /ws over the compose network. Publishing
+    # 8000 also blocks running more than one replica on the host.
+    ports: !override []
     depends_on:
       backend-migrate:
         condition: service_completed_successfully
@@ -65,6 +79,10 @@ services:
 
   frontend:
     restart: always
+    # Serve HTTP (ACME + redirect) and HTTPS publicly, not the dev 5173.
+    ports: !override
+      - "80:80"
+      - "443:443"
     volumes:
       # Mounted as a template: the nginx image entrypoint envsubsts it
       # with the DOMAIN env var into /etc/nginx/conf.d/default.conf.
@@ -83,6 +101,8 @@ services:
 
   postgres-backup:
     image: postgres:16-alpine
+    # The base file gates backups behind `--profile backup`; prod always runs them.
+    profiles: !override []
     environment:
       PGHOST: postgres
       PGUSER: "${POSTGRES_USER:-nexara}"

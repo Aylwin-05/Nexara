@@ -32,6 +32,8 @@ from app.schemas.device import (
 from app.services.device_service import (
     DeviceService,
 )
+from app.websocket.connection_manager import manager
+from app.websocket.events import notify_conversation
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +50,18 @@ router = APIRouter(prefix="/devices", tags=["devices"])
 
 def _service(db: AsyncSession) -> DeviceService:
     return DeviceService(DeviceRepository(db))
+
+
+async def _is_self_or_friend(db: AsyncSession, current_user: User, owner_id: UUID) -> bool:
+    """A user may only access key material/trust for themselves or accepted friends."""
+    if owner_id == current_user.id:
+        return True
+
+    from app.core.enums import FriendRequestStatus
+    from app.repositories.friend_repository import FriendRepository
+
+    friendship = await FriendRepository(db).get_existing_friendship(current_user.id, owner_id)
+    return friendship is not None and friendship.status == FriendRequestStatus.ACCEPTED.value
 
 
 def _device_info(device: Device) -> DeviceInfo:
@@ -169,16 +183,11 @@ async def get_key_bundle(
     # only be served to people the owner can talk to. Own-device sync
     # is always allowed; anyone else needs an accepted friendship
     # (stops OPK draining and identity enumeration by any authed user).
-    if user_id != current_user.id:
-        from app.core.enums import FriendRequestStatus
-        from app.repositories.friend_repository import FriendRepository
-
-        friendship = await FriendRepository(db).get_existing_friendship(current_user.id, user_id)
-        if friendship is None or friendship.status != FriendRequestStatus.ACCEPTED.value:
-            raise HTTPException(
-                status_code=403,
-                detail="You can only fetch key bundles for friends.",
-            )
+    if not await _is_self_or_friend(db, current_user, user_id):
+        raise HTTPException(
+            status_code=403,
+            detail="You can only fetch key bundles for friends.",
+        )
 
     bundle = await service.get_device_bundle(user_id)
 
@@ -363,7 +372,9 @@ async def set_device_trust(
 
     repository = DeviceRepository(db)
     device = await repository.get_by_device_id(request.device_id)
-    if device is None:
+    # Only own or accepted-friend devices may be referenced; otherwise any
+    # authed user could probe device existence / create foreign trust rows.
+    if device is None or not await _is_self_or_friend(db, current_user, device.user_id):
         raise HTTPException(
             status_code=404,
             detail="Device not found.",
@@ -377,6 +388,13 @@ async def set_device_trust(
         fingerprint=request.identity_key_fingerprint,
     )
     await db.commit()
+
+    # Broadcast device trust change so conversation participants see the update.
+    await notify_conversation(
+        current_user.id,  # broadcast to user's conversations
+        "device_trust_changed",
+        {"device_id": request.device_id, "trust_level": request.trust_level},
+    )
 
     return {
         "success": True,
@@ -417,9 +435,11 @@ async def list_trusted_devices(
     items = []
     for t in trusts:
         dev = device_map.get(t.device_id)
+        if dev is None:
+            continue
         items.append(
             {
-                "device_id": dev.device_id if dev else str(t.device_id),
+                "device_id": dev.device_id,
                 "trust_level": t.trust_level,
                 "identity_key_fingerprint": t.identity_key_fingerprint,
                 "trusted_at": t.trusted_at.isoformat() if t.trusted_at else None,
@@ -595,8 +615,15 @@ async def remove_device(
     await repository.commit()
 
     try:
-        from app.websocket.connection_manager import manager
+        from app.websocket.events import notify_conversation
 
+        # Broadcast device revoked to all conversation peers.
+        await notify_conversation(
+            current_user.id,
+            "device_revoked",
+            {"device_id": device_id},
+        )
+        # Also send a local copy to the current user's devices.
         await manager.send_to_user(
             current_user.id,
             {

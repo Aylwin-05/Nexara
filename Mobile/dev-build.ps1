@@ -14,8 +14,10 @@
 param(
     [int]$Port = 8000,
 
-    # Optional explicit override: .\dev-build.ps1 -IpAddress 192.168.1.50
-    [string]$IpAddress = ""
+    # One or more LAN IPs to bake in as server candidates; the app
+    # probes them at boot and uses the first reachable one.
+    # e.g. .\dev-build.ps1 -IpAddress 192.168.1.12,10.17.228.194
+    [string[]]$IpAddress = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,9 +29,18 @@ $frontend = Join-Path $repoRoot "frontend"
 # --- detect the LAN IPv4 --------------------------------------
 # Prefers physical, connected adapters (Wi-Fi / Ethernet). The
 # -IpAddress switch skips detection entirely.
-$lanIp = $IpAddress
+# Normalise: -File invocation hands the whole "a,b" string as one
+# element, so split on commas before anything else uses the list.
+$IpAddress = @(
+    $IpAddress |
+        ForEach-Object { $_ -split "," } |
+        ForEach-Object { $_.Trim() } |
+        Where-Object { $_ }
+)
 
-if (-not $lanIp) {
+$lanIp = ""
+
+if (-not $IpAddress -or $IpAddress.Count -eq 0) {
 
     $upIndexes = (
         Get-NetAdapter -Physical |
@@ -47,23 +58,27 @@ if (-not $lanIp) {
 
 }
 
-if (-not $lanIp) {
-    throw ("No LAN IPv4 address found on a physical adapter. " +
-        "Pass one manually: .\dev-build.ps1 -IpAddress <your-ip>")
+if (-not $IpAddress -or $IpAddress.Count -eq 0) {
+
+    if (-not $lanIp) {
+        throw ("No LAN IPv4 address found on a physical adapter. " +
+            "Pass one manually: .\dev-build.ps1 -IpAddress <your-ip>")
+    }
+
+    $IpAddress = @($lanIp)
 }
 
-$apiUrl = "http://${lanIp}:${Port}"
-$wsUrl  = "ws://${lanIp}:${Port}"
+$IpAddress = $IpAddress | Select-Object -Unique
+$apiUrls = @($IpAddress | ForEach-Object { "http://${_}:${Port}" })
+$env:VITE_API_URL = $apiUrls -join ","
+$env:VITE_WS_URL  = $apiUrls[0] -replace "^http", "ws"
 
 Write-Host ""
-Write-Host "==> Server URL for this build: $apiUrl" -ForegroundColor Cyan
+Write-Host "==> Server candidates for this build: $($apiUrls -join ', ')" -ForegroundColor Cyan
 Write-Host ""
 
 # --- rebuild the web bundle with dev env ---------------------
 Push-Location $frontend
-
-$env:VITE_API_URL = $apiUrl
-$env:VITE_WS_URL  = $wsUrl
 
 npm run build
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw "frontend build failed" }

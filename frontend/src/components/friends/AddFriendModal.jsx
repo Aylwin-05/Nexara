@@ -106,7 +106,7 @@ export default function AddFriendModal({
                                     <strong>
                                         {user.display_name}
                                     </strong>
-                                    <small>{user.email}</small>
+                                    <small>@{user.username}</small>
                                 </div>
                                 <button
                                     type="button"
