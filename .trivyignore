@@ -14,7 +14,6 @@
 #
 # Accepted risk. Revisit when python-jose drops the ecdsa dependency or
 # when ES256 signing is ever enabled.
-CVE-2024-23342
 
 # CVE-2026-85394 (GHSA-6c5p-j8vq-pqhj)
 # python-jose accepts a DER-encoded public key as an HMAC secret, so a
@@ -34,4 +33,3 @@ CVE-2024-23342
 #
 # Accepted risk. Revisit if a patched python-jose ships, or if a
 # jwt.decode() call is ever added without an explicit algorithms list.
-CVE-2026-85394
