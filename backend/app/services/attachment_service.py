@@ -22,6 +22,7 @@ from app.core.file_config import (
     MAX_IMAGE_SIZE,
     MAX_VIDEO_SIZE,
     STORAGE_BACKEND,
+    STORAGE_URL_EXPIRES_SECONDS,
     VIDEO_DIR,
     VIDEO_EXTENSIONS,
     VOICE_DIR,
@@ -31,7 +32,6 @@ from app.core.magic_sniff import (
     HEADER_SIZE,
     sniff_header,
 )
-from app.core.file_config import STORAGE_URL_EXPIRES_SECONDS
 from app.core.minio_client import generate_signed_url, is_cloud_storage
 from app.models.attachment import Attachment
 from app.repositories.attachment_repository import AttachmentRepository
