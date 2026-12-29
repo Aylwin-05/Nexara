@@ -21,3 +21,12 @@ repos:
       - id: check-merge-conflict
       - id: check-yaml
       - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: ci-precommit-checks
+        name: pre-commit CI checks (identity, lint, tests, build, bundle, audit)
+        entry: python scripts/check_before_commit.py
+        language: system
+        pass_filenames: false
+        always_run: true
