@@ -1,7 +1,6 @@
 """MinIO / S3 signed URL utilities (optional dependency)."""
 
 import os
-from urllib.parse import quote_plus
 
 # Optional: boto3 is the standard way to generate AWS S3 / MinIO presigned URLs.
 # If boto3 is not installed the functions below gracefully degrade so the
@@ -25,7 +24,7 @@ def is_cloud_storage() -> bool:
 
 
 def _s3_client():
-    """Lazy‑load an boto3 S3 client once."""
+    """Lazy-load an boto3 S3 client once."""
     if not _BOOTSTRAP:
         return None
     return boto3.client("s3")
@@ -38,7 +37,7 @@ def generate_signed_url(
 ) -> str | None:
     """Generate an S3/MinIO presigned URL.
 
-    MinIO is S3‑compatible; the same boto3 API works against both.
+    MinIO is S3-compatible; the same boto3 API works against both.
     The returned URL is valid for ``expires_seconds`` seconds.
 
     If boto3 is not available or the call fails the function returns ``None``.
@@ -62,12 +61,12 @@ def generate_signed_url(
         return None  # type: ignore[return-value]
 
 
-# Helper for non‑presigned URL use‑cases (e.g. constructing a
+# Helper for non-presigned URL use-cases (e.g. constructing a
 # minimal HTTP path when the backend is local but signed URLs are
 # desired for a future cloud migration).
 def object_key_from_path(storage_path: str) -> str:
-    """Strip any local‐prefix and return the object key.
+    """Strip any local-prefix and return the object key.
 
-    This is a no‑op when ``STORAGE_BACKEND`` is already a pure key.
+    This is a no-op when ``STORAGE_BACKEND`` is already a pure key.
     """
     return os.path.basename(storage_path)  # simple fallback

@@ -60,6 +60,6 @@ These findings were present before Phase 4 work and are **not introduced by any 
 | P3 | Evaluate `python-jose` upgrade path for ES256 support | Backend | Q3 2027 |
 | P3 | Add integration tests for RLS enforcement under `nexara_app` | Backend | Q3 2027 |
 
---- 
+---
 
 *Document generated from source‑wide static analysis (git repo, 2026-12-28). All findings evidenced at file:line level. No live runtime execution performed in this session.*

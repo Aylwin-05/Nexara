@@ -25,7 +25,9 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
-def setup_logging(level: str | None = None, json_output: bool = True, log_file: str | None = None) -> logging.Logger:
+def setup_logging(
+    level: str | None = None, json_output: bool = True, log_file: str | None = None
+) -> logging.Logger:
     if level is None:
         from app.core.config import settings
 
@@ -48,11 +50,13 @@ def setup_logging(level: str | None = None, json_output: bool = True, log_file: 
         file_handler = RotatingFileHandler(
             log_file,
             maxBytes=10_000_000,  # 10 MB per file
-            backupCount=5,        # keep 5 rotated files
+            backupCount=5,  # keep 5 rotated files
             encoding="utf-8",
         )
         file_handler.setFormatter(
-            JsonFormatter() if json_output else logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
+            JsonFormatter()
+            if json_output
+            else logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s")
         )
         root.addHandler(file_handler)
 

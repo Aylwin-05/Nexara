@@ -21,6 +21,7 @@ from app.core.file_config import (
     MAX_ENCRYPTED_SIZE,
     MAX_IMAGE_SIZE,
     MAX_VIDEO_SIZE,
+    STORAGE_BACKEND,
     VIDEO_DIR,
     VIDEO_EXTENSIONS,
     VOICE_DIR,
@@ -30,6 +31,7 @@ from app.core.magic_sniff import (
     HEADER_SIZE,
     sniff_header,
 )
+from app.core.minio_client import STORAGE_URL_EXPIRES_SECONDS, generate_signed_url, is_cloud_storage
 from app.models.attachment import Attachment
 from app.repositories.attachment_repository import AttachmentRepository
 from fastapi import HTTPException, UploadFile
@@ -480,6 +482,7 @@ class AttachmentService:
             value /= 1024
 
         return f"{value:.2f} PB"
+
     # ==========================================================
     # Signed URL (cloud storage only)
     # ==========================================================
@@ -497,5 +500,3 @@ class AttachmentService:
                 expires_seconds=STORAGE_URL_EXPIRES_SECONDS or 3600,
             )
         return None
-
-

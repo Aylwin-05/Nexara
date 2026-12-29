@@ -90,7 +90,7 @@ All HIGH items from the 2026-10-04 launch audit are **already implemented**:
 The pytest test suite is running in the background. Expected result: **218 passed** (2 warnings, 185s based on previous runs).
 
 ### 5.2 Frontend Test Suite
-- vitest: **57 passed** 
+- vitest: **57 passed**
 - node tests (all.test.js): **46 passed**
 - Playwright e2e: **8 passed**
 
@@ -170,7 +170,7 @@ Run these to confirm Phase 0 is clean:
 # 1. Backend tests
 cd backend && .\.venv\Scripts\python.exe -m pytest test_all.py -q --disable-warnings
 
-# 2. Frontend tests  
+# 2. Frontend tests
 cd frontend && npm test
 
 # 3. Typecheck + build
@@ -195,7 +195,7 @@ grep -c '\[\[[A-Z_]\]\]' frontend/src/pages/Legal/legalContent.js || echo "No te
 
 ### Engineering Quality: **EXCELLENT**
 - 218/218 backend tests pass
-- 57/57 frontend tests pass  
+- 57/57 frontend tests pass
 - Clean typecheck and build
 - npm audit: 0 vulnerabilities
 - No confirmed critical or exploitable defects
