@@ -24,7 +24,8 @@
 }
 
 .call-log__back {
-    display: inline-flex;
+    display: none;
+    place-items: center;
     align-items: center;
     justify-content: center;
     width: 40px;
@@ -34,8 +35,6 @@
     border-radius: var(--radius-pill);
     background: var(--surface-2);
     color: var(--text-1);
-    font-size: 18px;
-    line-height: 1;
     cursor: pointer;
     transition:
         background 0.15s ease,
@@ -134,8 +133,12 @@
 
 /* mobile */
 
-@media (max-width: 720px) {
+@media (max-width: 640px) {
     .call-log {
-        padding: 18px 14px 24px;
+        padding: 20px 18px 28px;
+    }
+
+    .call-log__back {
+        display: grid;
     }
 }
