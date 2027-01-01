@@ -297,6 +297,16 @@ class _MemoryTokenStore:
         self._tokens: dict[str, dict] = {}
         self._user_tokens: dict[str, str] = {}
 
+    def clear_expired(self) -> None:
+        """Drop expired tokens so the in-memory fallback stays bounded."""
+        now = time.monotonic()
+        expired = [tok for tok, entry in self._tokens.items() if now > entry["expires_at"]]
+        for tok in expired:
+            self._tokens.pop(tok, None)
+        for uid, tok in list(self._user_tokens.items()):
+            if tok not in self._tokens:
+                self._user_tokens.pop(uid, None)
+
     async def issue(
         self,
         user_id: str,
@@ -304,6 +314,7 @@ class _MemoryTokenStore:
         code: str,
         code_display: str,
     ) -> str:
+        self.clear_expired()
         token = secrets.token_urlsafe(32)
         self._tokens[token] = {
             "user_id": str(user_id),

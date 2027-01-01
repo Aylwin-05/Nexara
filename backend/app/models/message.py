@@ -11,9 +11,6 @@ from sqlalchemy import (
     TypeDecorator,
     func,
 )
-from sqlalchemy import (
-    text as sa_text,
-)
 from sqlalchemy.dialects.postgresql import (
     ARRAY,
     UUID,
@@ -89,8 +86,6 @@ class Message(Base):
             "sender_id",
             "client_message_id",
             unique=True,
-            sqlite_where=sa_text("client_message_id IS NOT NULL"),
-            postgresql_where=sa_text("client_message_id IS NOT NULL"),
         ),
     )
 
@@ -192,9 +187,10 @@ class Message(Base):
         nullable=False,
     )
 
-    client_message_id: Mapped[str | None] = mapped_column(
+    client_message_id: Mapped[str] = mapped_column(
         String(64),
-        nullable=True,
+        nullable=False,
+        default=lambda: str(uuid4()),
     )
 
     reply_to_id: Mapped[UUID | None] = mapped_column(

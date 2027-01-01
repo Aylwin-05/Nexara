@@ -20,6 +20,7 @@ single-worker behaviour (the bus simply stays inactive).
 import asyncio
 import json
 import logging
+import time
 
 from app.core.config import settings
 from app.core.redis import get_redis_client
@@ -37,6 +38,54 @@ CALL_PREFIX = "nexara:ws:call:"
 ONLINE_TTL_SECONDS = 90
 HEARTBEAT_INTERVAL_SECONDS = 30
 
+# Circuit breaker: after repeated consecutive Redis failures, skip
+# Redis operations for a cooldown window before probing once.
+CIRCUIT_CONSECUTIVE_FAILURES = 5
+CIRCUIT_COOLDOWN_SECONDS = 60
+
+
+class _CircuitBreaker:
+    """Simple circuit breaker for Redis-dependent operations."""
+
+    def __init__(
+        self,
+        failure_threshold: int = CIRCUIT_CONSECUTIVE_FAILURES,
+        cooldown_seconds: int = CIRCUIT_COOLDOWN_SECONDS,
+    ):
+        self._failure_threshold = failure_threshold
+        self._cooldown_seconds = cooldown_seconds
+        self._failures = 0
+        self._state = "closed"  # closed | open | half_open
+        self._opened_at = 0.0
+
+    def record_success(self) -> None:
+        self._failures = 0
+        self._state = "closed"
+
+    def record_failure(self) -> None:
+        self._failures += 1
+        if self._failures >= self._failure_threshold:
+            if self._state != "open":
+                logger.warning(
+                    "Redis circuit opened after %d consecutive failures (cooling down for %ds)",
+                    self._failures,
+                    self._cooldown_seconds,
+                )
+            self._state = "open"
+            self._opened_at = time.monotonic()
+
+    def allow_request(self) -> bool:
+        """Return True when one Redis operation may run now."""
+        if self._state == "closed":
+            return True
+        if self._state == "open":
+            if time.monotonic() - self._opened_at >= self._cooldown_seconds:
+                self._state = "half_open"
+                return True
+            return False
+        # half_open: a probe is already in flight.
+        return False
+
 
 class RedisBus:
     def __init__(self):
@@ -46,6 +95,7 @@ class RedisBus:
         # Set only after a successful subscribe; all routing
         # decisions key off this, not off the raw config value.
         self.active = False
+        self._circuit = _CircuitBreaker()
 
     @property
     def enabled(self) -> bool:
@@ -154,14 +204,20 @@ class RedisBus:
 
                 user_ids = [str(user_id) for user_id in (manager.connected_local_user_ids())]
 
-                if user_ids:
-                    await self.refresh_online(user_ids)
+                if not user_ids or not self._circuit.allow_request():
+                    continue
+
+                if await self.refresh_online(user_ids):
+                    self._circuit.record_success()
+                else:
+                    self._circuit.record_failure()
 
             except asyncio.CancelledError:
                 raise
 
             except Exception as e:
                 logger.warning("Presence heartbeat failed: %s", e)
+                self._circuit.record_failure()
 
     async def _dispatch(self, raw, manager) -> None:
 
@@ -208,22 +264,32 @@ class RedisBus:
         message: dict,
     ) -> None:
 
-        client = await get_redis_client()
+        if not self._circuit.allow_request():
+            logger.debug("Redis circuit open: skipping publish_user_event")
+            raise RuntimeError("Redis circuit open (publish_user_event)")
 
-        if client is None:
-            raise RuntimeError("Redis client unavailable (publish_user_event)")
+        try:
+            client = await get_redis_client()
 
-        await client.publish(
-            CHANNEL,
-            json.dumps(
-                {
-                    "t": "evt",
-                    "u": str(user_id),
-                    "m": message,
-                },
-                default=str,
-            ),
-        )
+            if client is None:
+                raise RuntimeError("Redis client unavailable (publish_user_event)")
+
+            await client.publish(
+                CHANNEL,
+                json.dumps(
+                    {
+                        "t": "evt",
+                        "u": str(user_id),
+                        "m": message,
+                    },
+                    default=str,
+                ),
+            )
+        except Exception:
+            self._circuit.record_failure()
+            raise
+
+        self._circuit.record_success()
 
     async def publish_invalidate(
         self,
@@ -231,21 +297,31 @@ class RedisBus:
         kinds,
     ) -> None:
 
-        client = await get_redis_client()
+        if not self._circuit.allow_request():
+            logger.debug("Redis circuit open: skipping publish_invalidate")
+            raise RuntimeError("Redis circuit open (publish_invalidate)")
 
-        if client is None:
-            raise RuntimeError("Redis client unavailable (publish_invalidate)")
+        try:
+            client = await get_redis_client()
 
-        await client.publish(
-            CHANNEL,
-            json.dumps(
-                {
-                    "t": "inv",
-                    "u": [str(u) for u in user_ids],
-                    "k": list(kinds),
-                }
-            ),
-        )
+            if client is None:
+                raise RuntimeError("Redis client unavailable (publish_invalidate)")
+
+            await client.publish(
+                CHANNEL,
+                json.dumps(
+                    {
+                        "t": "inv",
+                        "u": [str(u) for u in user_ids],
+                        "k": list(kinds),
+                    }
+                ),
+            )
+        except Exception:
+            self._circuit.record_failure()
+            raise
+
+        self._circuit.record_success()
 
     # ==========================================================
     # Presence registry
@@ -279,10 +355,10 @@ class RedisBus:
     async def refresh_online(
         self,
         user_ids: list[str],
-    ) -> None:
+    ) -> bool:
         client = await get_redis_client()
         if client is None:
-            return
+            return False
         pipeline = client.pipeline()
 
         for user_id in user_ids:
@@ -292,6 +368,7 @@ class RedisBus:
             )
 
         await pipeline.execute()
+        return True
 
     async def is_online(self, user_id) -> bool:
         client = await get_redis_client()

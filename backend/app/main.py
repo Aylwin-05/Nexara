@@ -5,10 +5,15 @@ from contextlib import asynccontextmanager
 
 import sentry_sdk
 from app.api.v1.api import api_router
-from app.core.config import settings
+from app.core.config import (
+    settings,
+    validate_production_settings,
+    validate_turn_configuration,
+)
 from app.core.logging import setup_logging
 from app.core.middleware import (
     MetricsMiddleware,
+    RateLimitMiddleware,
     RequestBodySizeLimitMiddleware,
     RequestIdMiddleware,
     SecurityHeadersMiddleware,
@@ -56,6 +61,29 @@ PURGE_INTERVAL_SECONDS = 60
 # orphans the inner task; lifespan awaits it on shutdown so the loop never
 # closes with an in-flight tick still running.
 _purge_tick: asyncio.Task | None = None
+
+
+async def _sweep_orphaned_attachments() -> int:
+    from app.repositories.attachment_repository import AttachmentRepository
+    from app.services.attachment_service import AttachmentService
+
+    async with AsyncSessionLocal() as db:
+        if db.bind.dialect.name == "postgresql":
+            await db.execute(text("SELECT set_config('app.current_user_id', 'system', true)"))
+        return await AttachmentService(AttachmentRepository(db)).sweep_orphaned_files()
+
+
+async def _orphan_sweep_loop():
+    while True:
+        try:
+            await asyncio.sleep(settings.ORPHAN_SWEEP_INTERVAL_SECONDS)
+            removed = await _sweep_orphaned_attachments()
+            if removed:
+                logger.info("Periodic orphan sweep: removed %d orphaned files", removed)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Periodic orphan sweep failed")
 
 
 async def _disappearing_messages_loop():
@@ -148,6 +176,16 @@ async def _disappearing_messages_loop():
 async def lifespan(app: FastAPI):
     global _purge_tick
 
+    # Re-run the production guardrails on every boot so a mis-configured
+    # deployment fails fast instead of silently serving insecurely.
+    try:
+        validate_production_settings(settings)
+        if not settings.DEBUG:
+            validate_turn_configuration(settings)
+    except RuntimeError as exc:
+        logger.critical("FATAL: Invalid production configuration on boot: %s", exc)
+        raise
+
     # Decide once, at boot, whether Redis is actually usable. Every
     # Redis-backed store (rate limiting, recovery tokens) reads this
     # verdict, so a missing Redis degrades to the in-process store
@@ -161,37 +199,23 @@ async def lifespan(app: FastAPI):
     await bus.start(manager)
 
     purge_task = asyncio.create_task(_disappearing_messages_loop())
+    orphan_task = (
+        asyncio.create_task(_orphan_sweep_loop())
+        if settings.ORPHAN_SWEEP_INTERVAL_SECONDS > 0
+        else None
+    )
 
     # Reclaim files orphaned by uploads that died between the disk
-    # write and the DB commit (client abort / crash). Runs once at
-    # boot and never in a hot loop: the boot has no concurrent
-    # requests, and a moving background sweep risks racing active
-    # uploads on a shared connection. Quarantine-cron style runs
-    # should go in an external scheduler, not the app process.
-    # ponytail: boot-only reclaim; add an external periodic job if
-    # a single process runs for months and uploads abort often.
+    # write and the DB commit (client abort / crash). The boot sweep
+    # runs before requests are served; the periodic task reuses the
+    # same min-age guard so it cannot touch an in-flight upload.
     try:
-        from app.repositories.attachment_repository import (
-            AttachmentRepository,
-        )
-        from app.services.attachment_service import (
-            AttachmentService,
-        )
-
-        async with AsyncSessionLocal() as db:
-            if db.bind.dialect.name == "postgresql":
-                from sqlalchemy import text
-
-                await db.execute(text("SELECT set_config('app.current_user_id', 'system', true)"))
-
-            orphaned = await AttachmentService(AttachmentRepository(db)).sweep_orphaned_files()
-
+        orphaned = await _sweep_orphaned_attachments()
         if orphaned:
             logger.info(
                 "Startup attachment sweep: removed %d orphaned files",
                 orphaned,
             )
-
     except Exception:
         logger.exception("Startup attachment sweep failed")
 
@@ -214,6 +238,13 @@ async def lifespan(app: FastAPI):
                 await asyncio.wait_for(asyncio.shield(tick), 5)
             except asyncio.TimeoutError:
                 logger.warning("Purge tick did not finish within 5s of shutdown")
+            except asyncio.CancelledError:
+                pass
+
+        if orphan_task is not None:
+            orphan_task.cancel()
+            try:
+                await orphan_task
             except asyncio.CancelledError:
                 pass
 
@@ -283,6 +314,8 @@ app.add_middleware(
     TrustedHostMiddleware,
     allowed_hosts=[host.strip() for host in settings.ALLOWED_HOSTS.split(",") if host.strip()],
 )
+
+app.add_middleware(RateLimitMiddleware)
 
 app.add_middleware(
     SecurityHeadersMiddleware,

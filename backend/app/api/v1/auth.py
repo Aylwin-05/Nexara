@@ -640,8 +640,11 @@ async def logout(
                 if user is not None:
                     user.session_version += 1
                     await db.commit()
-        except Exception:
-            logger.exception("Logout session-version bump failed")
+        except Exception as exc:
+            # Best-effort: a failed bump leaves outstanding access tokens
+            # valid until their natural expiry; the refresh cookie is
+            # still cleared and the refresh family revoked.
+            logger.warning("Logout session-version bump failed (best-effort): %s", exc)
 
     _clear_refresh_cookie(response)
 

@@ -165,15 +165,12 @@ async def request_recovery_code(
             raise HTTPException(
                 status_code=409,
                 detail=(
-                    f"Requesting a new code from this browser would "
-                    f"create a new account key and permanently lock "
-                    f"{orphaned_count} existing message(s) beyond "
-                    "reach — they are only decodable with the current "
-                    "secret, and that secret cannot be recovered once "
-                    "overwritten. Request the code from a browser that "
-                    "has already unlocked your history to keep it "
-                    "intact, or re-enter your code to unlock on this "
-                    "browser first."
+                    f"This account has {orphaned_count} message(s) with "
+                    "sync copies that would be permanently locked if a "
+                    "new code is minted. Request the code from a browser "
+                    "that has already unlocked your history to keep it "
+                    "intact, or set force_new=true to overwrite the "
+                    "current sync secret and mint a new key."
                 ),
                 headers={
                     "X-Orphaned-Messages": str(orphaned_count),

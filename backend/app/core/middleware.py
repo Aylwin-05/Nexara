@@ -1,11 +1,17 @@
 # ==========================================================
 # Security middleware
 # ==========================================================
+import logging
+import secrets
 import time
 from collections import defaultdict
 
+from app.core.ip_utils import resolve_client_ip
+from app.core.rate_limit import RateLimitExceeded, get_limiter
 from fastapi import Request
 from starlette.responses import JSONResponse
+
+logger = logging.getLogger("app.core.middleware")
 
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -22,7 +28,7 @@ CSP_HEADER = (
     "media-src 'self' blob:; "
     "connect-src 'self' wss: ws:; "
     "style-src 'self' 'unsafe-inline'; "
-    "script-src 'self'; "
+    "script-src 'self' 'nonce-{nonce}'; "
     "font-src 'self' data:"
 )
 
@@ -42,6 +48,8 @@ class SecurityHeadersMiddleware:
             await self.app(scope, receive, send)
             return
 
+        nonce = secrets.token_urlsafe(16)
+
         async def send_wrapper(message):
             if message["type"] == "http.response.start":
                 headers = message.get("headers", [])
@@ -49,10 +57,11 @@ class SecurityHeadersMiddleware:
                 for name, value in SECURITY_HEADERS.items():
                     headers.append((name.lower().encode(), value.encode()))
                 if self.enable_csp:
+                    csp = CSP_HEADER.replace("{nonce}", nonce)
                     headers.append(
                         (
                             b"content-security-policy",
-                            CSP_HEADER.encode(),
+                            csp.encode(),
                         )
                     )
                 message["headers"] = headers
@@ -157,6 +166,57 @@ _metrics = {
     "latencies_ms": [],
 }
 _MAX_LATENCY_SAMPLES = 1000
+
+# Per-IP safety-net limit for routes without their own rate_limit()
+# dependency. Endpoint-specific limits still apply on top of this.
+RATE_LIMIT_MAX_REQUESTS = 100
+RATE_LIMIT_WINDOW_SECONDS = 60
+
+
+class RateLimitMiddleware:
+    """Per-IP rate-limit safety net for every HTTP route.
+
+    Uses the app's shared limiter (Redis when available, in-process
+    otherwise) and reads get_limiter() per request so test resets and
+    degraded-mode switches take effect. If the limiter itself fails,
+    the request proceeds: availability beats a hard failure here,
+    while endpoint-specific limits remain authoritative.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        try:
+            limiter = get_limiter()
+            key = f"ip:{resolve_client_ip(Request(scope, receive))}"
+        except Exception as exc:
+            logger.warning("Rate limit middleware unavailable (best-effort): %s", exc)
+            await self.app(scope, receive, send)
+            return
+
+        try:
+            await limiter.check(
+                key,
+                RATE_LIMIT_MAX_REQUESTS,
+                RATE_LIMIT_WINDOW_SECONDS,
+            )
+        except RateLimitExceeded as exc:
+            response = JSONResponse(
+                status_code=429,
+                content={"detail": "Too many requests. Try again later."},
+                headers={"Retry-After": str(exc.retry_after)},
+            )
+            await response(scope, receive, send)
+            return
+        except Exception as exc:
+            logger.warning("Rate limit check failed (best-effort): %s", exc)
+
+        await self.app(scope, receive, send)
 
 
 class MetricsMiddleware:

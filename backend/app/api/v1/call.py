@@ -3,7 +3,7 @@ import time
 from datetime import datetime
 from uuid import UUID
 
-from app.core.config import settings
+from app.core.config import settings, turn_config_problems
 from app.core.utc import UTC
 from app.database.session import get_db
 from app.dependencies.auth import get_current_user
@@ -56,7 +56,7 @@ async def call_config(
     turn_urls = [url.strip() for url in settings.TURN_URLS.split(",") if url.strip()]
 
     if turn_urls:
-        _warn_turn_misconfig(turn_urls)
+        _warn_turn_misconfig()
         ice_servers.append(
             {
                 "urls": turn_urls,
@@ -74,29 +74,15 @@ async def call_config(
 _turn_warned: set[str] = set()
 
 
-def _warn_turn_misconfig(turn_urls: list[str]) -> None:
+def _warn_turn_misconfig() -> None:
     """Calls on different networks need a reachable TURN relay.
 
     A loopback host or a placeholder auth secret silently degrades to
     host-candidate-only ICE: local preview works, remote media never
     arrives. Say it once, loudly, instead of debugging it at 3am.
     """
-    for url in turn_urls:
-        # "turn:host:3478?transport=udp" / "turns://host:5349"
-        rest = url.split(":", 1)[1] if ":" in url else url
-        host = (
-            rest.lstrip("/").split("?", 1)[0].split("/", 1)[0].rsplit("@", 1)[-1].split(":", 1)[0]
-        )
-        if host in ("localhost", "127.0.0.1", "::1", "[::1]"):
-            _warn_once(
-                f"TURN URL {url!r} points at loopback: only clients on this "
-                "machine can use it. Set TURN_URLS to a LAN/public address."
-            )
-    if settings.TURN_SECRET.startswith("CHANGE_ME"):
-        _warn_once(
-            "TURN_SECRET is still the placeholder from .env.example: minted "
-            "TURN credentials will be rejected by coturn. Generate a real one."
-        )
+    for message in turn_config_problems(settings):
+        _warn_once(message)
 
 
 def _warn_once(message: str) -> None:
