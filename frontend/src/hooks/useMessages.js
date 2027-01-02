@@ -1564,6 +1564,46 @@ export default function useMessages(
 
                             break;
 
+                        //--------------------------------------------------
+                        // Read-all (opening / peeking)
+                        //--------------------------------------------------
+
+                        case "messages_read": {
+
+                            const readerIsMe =
+                                String(event.user_id) ===
+                                String(user?.id);
+
+                            const readAt =
+                                event.read_at ||
+                                new Date().toISOString();
+
+                            setMessages(previous =>
+                                previous.map(message => {
+                                    const isOutgoing =
+                                        String(message.sender_id) ===
+                                        String(user?.id);
+
+                                    if (
+                                        isOutgoing === readerIsMe ||
+                                        message.is_read
+                                    ) {
+                                        return message;
+                                    }
+
+                                    return {
+                                        ...message,
+                                        is_read: true,
+                                        read_at:
+                                            message.read_at || readAt,
+                                    };
+                                })
+                            );
+
+                            break;
+
+                        }
+
                             case "attachment":
 
                             if (

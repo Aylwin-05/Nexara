@@ -25,6 +25,8 @@ WS_RATE_LIMITS = {
     "stop_typing": (120, 60),
     "chat_open": (120, 60),
     "chat_close": (120, 60),
+    "chat_peek": (120, 60),
+    "chat_peek_end": (120, 60),
     "delivered": (120, 60),
     "read": (120, 60),
     "call_offer": (60, 60),
@@ -79,6 +81,8 @@ class WebSocketService:
             "stop_typing": self.handle_stop_typing,
             "chat_open": self.handle_chat_open,
             "chat_close": self.handle_chat_close,
+            "chat_peek": self.handle_chat_peek,
+            "chat_peek_end": self.handle_chat_peek_end,
             "delivered": self.handle_delivered,
             "read": self.handle_read,
             "edit": self.handle_edit,
@@ -678,6 +682,73 @@ class WebSocketService:
             conversation_id,
             {
                 "event": "chat_close",
+                "user_id": str(current_user.id),
+                "conversation_id": str(conversation_id),
+            },
+        )
+
+    # ======================================================
+    # PEEK A PEEK
+    #
+    # Live-only: a member is holding a chat-row preview
+    # ("half-swiping") without opening the conversation. Peers
+    # in the chat list see eyes on the row; peers inside the
+    # chat see eyes above the composer. No snapshot, no history.
+    # Peeking reads the conversation: its unread messages are
+    # marked read for the peeker and peers get read receipts.
+    # ======================================================
+
+    async def handle_chat_peek(
+        self,
+        conversation_id: UUID,
+        current_user: User,
+        data: dict,
+    ):
+        manager.mark_chat_peek(
+            current_user.id,
+            conversation_id,
+        )
+
+        read_at = await self.message_repository.mark_all_read(
+            conversation_id,
+            current_user.id,
+        )
+
+        await manager.broadcast(
+            conversation_id,
+            {
+                "event": "chat_peek",
+                "user_id": str(current_user.id),
+                "conversation_id": str(conversation_id),
+                "presence_animal": (current_user.presence_animal or "default"),
+            },
+        )
+
+        await manager.broadcast(
+            conversation_id,
+            {
+                "event": "messages_read",
+                "conversation_id": str(conversation_id),
+                "user_id": str(current_user.id),
+                "read_at": read_at.isoformat(),
+            },
+        )
+
+    async def handle_chat_peek_end(
+        self,
+        conversation_id: UUID,
+        current_user: User,
+        data: dict,
+    ):
+        manager.mark_chat_peek_end(
+            current_user.id,
+            conversation_id,
+        )
+
+        await manager.broadcast(
+            conversation_id,
+            {
+                "event": "chat_peek_end",
                 "user_id": str(current_user.id),
                 "conversation_id": str(conversation_id),
             },

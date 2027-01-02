@@ -352,6 +352,7 @@ class MessageRepository(BaseRepository):
             )
         )
         await self.update()
+        return now
 
     # ==========================================================
     # UNREAD COUNT

@@ -17,7 +17,6 @@ import MediaGallery from "./MediaGallery";
 import ChatWallpaper from "./ChatWallpaper";
 
 import UserAvatar from "../UserAvatar";
-import PresencePet from "../PresencePet";
 import { useAuth } from "../../context/AuthContext";
 import { useAndroidBack } from "../../utils/androidBack";
 import { useChatSocket } from "../../context/ChatSocketContext";
@@ -98,6 +97,7 @@ export default function ChatWindow({
 
     const {
         presence,
+        peeks,
         bumpConversation,
         updateSettings,
         selectConversation,
@@ -717,6 +717,11 @@ export default function ChatWindow({
             ? chatOpenPeers[0].style
             : null;
 
+    // Peek a Peek: show eyes while someone holds this chat-row
+    // preview (default users included).
+    const peeking =
+        Object.keys(peeks?.[conversation.id] || {}).length > 0;
+
     // Friendly wording for common errors
     const errorMessage = error
         ? /no (registered )?devic|no-such-device|bundle unavailable/i.test(
@@ -862,14 +867,6 @@ export default function ChatWindow({
                     </div>
 
                 </div>
-
-                {presenceStyle && (
-                    <span className="chat-peek">
-                        <PresencePet
-                            style={presenceStyle}
-                        />
-                    </span>
-                )}
 
                 <div className="chat-header-actions">
 
@@ -1495,6 +1492,7 @@ export default function ChatWindow({
                 onEdit={handleEditSubmit}
                 onCancelEdit={handleCancelEdit}
                 presenceStyle={presenceStyle}
+                peeking={peeking}
             />
 
             {forwardTarget && (

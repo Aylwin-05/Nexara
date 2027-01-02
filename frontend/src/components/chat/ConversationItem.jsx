@@ -1,7 +1,12 @@
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import UserAvatar from "../UserAvatar";
+import websocketService from "../../services/websocketService";
+import { isPeekEnabled } from "../../utils/peek";
 
 import "./ConversationList.css";
+
+// Press-and-hold this long on a chat row to peek without opening.
+const PEEK_HOLD_MS = 400;
 
 function formatTime(value) {
     if (!value) return "";
@@ -73,10 +78,75 @@ const ConversationItem = memo(function ConversationItem({
     selected,
     onSelect,
     online,
+    peeking,
+    inChat,
     onTogglePin,
     onToggleMute,
     onToggleArchive,
 }) {
+
+    const peekTimerRef = useRef(null);
+    const peekingRef = useRef(false);
+    const suppressClickRef = useRef(false);
+    const conversationRef = useRef(conversation);
+    conversationRef.current = conversation;
+
+    function cancelPeekTimer() {
+        if (peekTimerRef.current) {
+            clearTimeout(peekTimerRef.current);
+            peekTimerRef.current = null;
+        }
+    }
+
+    function endPeek() {
+        cancelPeekTimer();
+        if (peekingRef.current) {
+            peekingRef.current = false;
+            websocketService.sendChatPeekEnd(
+                conversationRef.current.id
+            );
+        }
+    }
+
+    function handlePointerDown(event) {
+        if (event.pointerType === "mouse" && event.button !== 0) {
+            return;
+        }
+        // Let the row's action buttons work normally.
+        if (event.target.closest?.("button")) return;
+
+        suppressClickRef.current = false;
+        if (!isPeekEnabled()) return;
+        cancelPeekTimer();
+        peekTimerRef.current = setTimeout(() => {
+            peekTimerRef.current = null;
+            peekingRef.current = true;
+            suppressClickRef.current = true;
+            websocketService.sendChatPeek(
+                conversationRef.current.id
+            );
+        }, PEEK_HOLD_MS);
+    }
+
+    function handleClick() {
+        if (suppressClickRef.current) {
+            suppressClickRef.current = false;
+            return;
+        }
+        onSelect(conversation);
+    }
+
+    useEffect(() => () => {
+        if (peekTimerRef.current) {
+            clearTimeout(peekTimerRef.current);
+        }
+        if (peekingRef.current) {
+            peekingRef.current = false;
+            websocketService.sendChatPeekEnd(
+                conversationRef.current.id
+            );
+        }
+    }, []);
 
     const isGroup =
         conversation.conversation_type === "group";
@@ -105,7 +175,16 @@ const ConversationItem = memo(function ConversationItem({
                     ? "conv-item active"
                     : "conv-item"
             }
-            onClick={() => onSelect(conversation)}
+            onClick={handleClick}
+            onPointerDown={handlePointerDown}
+            onPointerUp={endPeek}
+            onPointerLeave={endPeek}
+            onPointerCancel={endPeek}
+            onContextMenu={(event) => {
+                if (peekingRef.current || peekTimerRef.current) {
+                    event.preventDefault();
+                }
+            }}
         >
 
             <div className="conv-avatar">
@@ -159,6 +238,24 @@ const ConversationItem = memo(function ConversationItem({
                             : user?.display_name || "Unknown"}
 
                     </h4>
+
+                    {(peeking || inChat) && (
+                        <span
+                            className="conv-peek-eyes"
+                            title={
+                                peeking
+                                    ? "Someone is peeking at this chat"
+                                    : "Someone is in this chat"
+                            }
+                            aria-label={
+                                peeking
+                                    ? "Someone is peeking at this chat"
+                                    : "Someone is in this chat"
+                            }
+                        >
+                            👀
+                        </span>
+                    )}
 
                     <span className="conv-time">
 
@@ -226,16 +323,6 @@ const ConversationItem = memo(function ConversationItem({
 
                     <div className="conv-actions">
 
-                        {unread > 0 ? (
-
-                            <span className="unread-pill">
-
-                                {unread}
-
-                            </span>
-
-                        ) : null}
-
                         {onTogglePin ? (
 
                             <button
@@ -289,6 +376,16 @@ const ConversationItem = memo(function ConversationItem({
                         ) : null}
 
                     </div>
+
+                    {unread > 0 ? (
+
+                        <span className="unread-pill">
+
+                            {unread}
+
+                        </span>
+
+                    ) : null}
 
                 </div>
 

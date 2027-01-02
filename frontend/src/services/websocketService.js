@@ -537,6 +537,28 @@ class WebSocketService {
 
     }
 
+    // ======================================================
+    // PEEK A PEEK (live-only, no history)
+    // ======================================================
+
+    sendChatPeek(conversationId) {
+
+        this._sendConversationEvent(
+            "chat_peek",
+            conversationId,
+        );
+
+    }
+
+    sendChatPeekEnd(conversationId) {
+
+        this._sendConversationEvent(
+            "chat_peek_end",
+            conversationId,
+        );
+
+    }
+
     _sendConversationEvent(event, conversationId) {
 
         if (

@@ -5329,6 +5329,75 @@ def test_ws_me_chat_open_cleared_on_disconnect(api_client__ws):
     print("CHAT-OPEN-CLEARED-ON-DISCONNECT: OK")
 
 
+def test_ws_me_chat_peek_live_and_cleared_on_disconnect(api_client__ws):
+    """Peek a Peek is live-only: peers get chat_peek/chat_peek_end
+    while a member holds a chat-row preview, and a socket drop
+    mid-peek must end the signal so the eyes/pet never stick."""
+    client = api_client__ws
+    (token_a, user_a) = _register__ws(client, EMAIL_A)
+    (token_b, user_b) = _register__ws(client, EMAIL_B)
+    conv = _friend_and_conv(client, token_a, token_b, user_a["id"], user_b["id"])
+    conversation_id = conv["id"]
+    with _connect(client, token_a) as ws_a, _connect(client, token_b) as ws_b:
+        _drain_presence(ws_a, str(user_b["id"]))
+        _drain_presence(ws_b, str(user_b["id"]))
+        _drain_presence(ws_b, str(user_a["id"]))
+        ws_a.send_json({"event": "chat_peek", "conversation_id": conversation_id})
+        ev = _drain(ws_b, "chat_peek")
+        assert ev["user_id"] == str(user_a["id"])
+        assert ev["conversation_id"] == conversation_id
+        assert ev["presence_animal"] == "default"
+        ws_a.send_json({"event": "chat_peek_end", "conversation_id": conversation_id})
+        ev = _drain(ws_b, "chat_peek_end")
+        assert ev["user_id"] == str(user_a["id"])
+        # Leave the peek active, then drop the socket: B must lose
+        # the eyes/pet without a chat_peek_end frame.
+        ws_a.send_json({"event": "chat_peek", "conversation_id": conversation_id})
+        _drain(ws_b, "chat_peek")
+        ws_a.close()
+        ev = _drain(ws_b, "chat_peek_end")
+        assert ev["user_id"] == str(user_a["id"])
+        assert ev["conversation_id"] == conversation_id
+    print("CHAT-PEEK-LIVE-CLEARED-ON-DISCONNECT: OK")
+
+
+def test_ws_me_chat_peek_marks_messages_read(api_client__ws):
+    """Peeking reads the conversation: unread messages become read
+    for the peeker and peers get a live messages_read receipt."""
+    client = api_client__ws
+    (token_a, user_a) = _register__ws(client, EMAIL_A)
+    (token_b, user_b) = _register__ws(client, EMAIL_B)
+    conv = _friend_and_conv(client, token_a, token_b, user_a["id"], user_b["id"])
+    conversation_id = conv["id"]
+    _save_message(client, token_a, conversation_id, "cipher-1")
+    _save_message(client, token_a, conversation_id, "cipher-2")
+    conversations = client.get("/api/v1/conversations/", headers=_auth(token_b)).json()
+    conv_b = next(c for c in conversations if c["id"] == conversation_id)
+    assert conv_b["unread_count"] == 2
+
+    with _connect(client, token_a) as ws_a, _connect(client, token_b) as ws_b:
+        ws_b.send_json({"event": "chat_peek", "conversation_id": conversation_id})
+        ev_peek = _drain(ws_a, "chat_peek")
+        assert ev_peek["user_id"] == str(user_b["id"])
+        ev_read = _drain(ws_a, "messages_read")
+        assert ev_read["conversation_id"] == conversation_id
+        assert ev_read["user_id"] == str(user_b["id"])
+        _drain(ws_b, "chat_peek")
+        ev_self = _drain(ws_b, "messages_read")
+        assert ev_self["user_id"] == str(user_b["id"])
+        # Round-trip one more event so the previous handler's commit is done.
+        ws_b.send_json({"event": "chat_peek_end", "conversation_id": conversation_id})
+        _drain(ws_b, "chat_peek_end")
+
+        conversations = client.get("/api/v1/conversations/", headers=_auth(token_b)).json()
+        conv_b = next(c for c in conversations if c["id"] == conversation_id)
+        assert conv_b["unread_count"] == 0
+
+        history = client.get(f"/api/v1/messages/{conversation_id}", headers=_auth(token_b)).json()
+        assert all(message["is_read"] is True for message in history)
+    print("CHAT-PEEK-MARKS-READ: OK")
+
+
 def test_ws_call_signaling_relay(api_client__ws):
     """WebRTC signaling (offer/answer/ice/end) is relayed between the
     members of a conversation; the server only stamps the sender id."""

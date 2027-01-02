@@ -87,6 +87,10 @@ class ConnectionManager:
         # registry into redis_bus if the app ever runs >1 worker.
         self.chat_open: defaultdict[UUID, set] = defaultdict(set)
 
+        # user_id -> set of conversation_ids currently being peeked
+        # (press-and-hold preview from the chat list). Live-only.
+        self.chat_peek: defaultdict[UUID, set] = defaultdict(set)
+
     # ==========================================================
     # Connect
     # ==========================================================
@@ -182,6 +186,7 @@ class ConnectionManager:
             # pet stays. Last socket gone -> drop the "in chat"
             # chats, or every peer keeps the pet forever.
             await self.clear_chat_open(user_id)
+            await self.clear_chat_peek(user_id)
 
         logger.debug(
             "User disconnect: user=%s remaining=%s",
@@ -654,6 +659,51 @@ class ConnectionManager:
                 conversation_id,
                 {
                     "event": "chat_close",
+                    "user_id": str(user_id),
+                    "conversation_id": str(conversation_id),
+                },
+            )
+
+    # ==========================================================
+    # Peek a Peek (live-only "half-swipe" presence)
+    # ==========================================================
+
+    def mark_chat_peek(
+        self,
+        user_id,
+        conversation_id,
+    ):
+        self.chat_peek[user_id].add(conversation_id)
+
+    def mark_chat_peek_end(
+        self,
+        user_id,
+        conversation_id,
+    ):
+        conversations = self.chat_peek.get(user_id)
+
+        if conversations:
+            conversations.discard(conversation_id)
+
+            if not conversations:
+                del self.chat_peek[user_id]
+
+    async def clear_chat_peek(
+        self,
+        user_id,
+    ):
+        """Drop a vanished peeker's live signal so peers never keep
+        the eyes/pet after a socket dies mid-peek."""
+
+        conversation_ids = list(
+            self.chat_peek.pop(user_id, set()),
+        )
+
+        for conversation_id in conversation_ids:
+            await self.broadcast(
+                conversation_id,
+                {
+                    "event": "chat_peek_end",
                     "user_id": str(user_id),
                     "conversation_id": str(conversation_id),
                 },

@@ -20,6 +20,7 @@ import {
 import { useAppLifecycle } from "../hooks/useAppLifecycle";
 import { dequeueMessages } from "../utils/offlineCache";
 import { isDesktopViewport } from "../utils/platform";
+import { isPeekEnabled } from "../utils/peek";
 import { logger } from '../utils/logger.js';
 
 const ChatSocketContext = createContext(null);
@@ -32,6 +33,16 @@ export function ChatSocketProvider({ children }) {
         useState([]);
 
     const [presence, setPresence] =
+        useState({});
+
+    // conversation_id -> { user_id: true } for peers who
+    // currently have that chat open (conversation-list eyes).
+    const [openChats, setOpenChats] =
+        useState({});
+
+    // conversation_id -> { peeker_user_id: presence_animal }.
+    // Live-only Peek a Peek state; cleared on reconnect.
+    const [peeks, setPeeks] =
         useState({});
 
     const [activeConversationId, setActiveConversationId] =
@@ -307,6 +318,10 @@ export function ChatSocketProvider({ children }) {
 
                         setPresence({});
 
+                        setOpenChats({});
+
+                        setPeeks({});
+
                         if (
                             !loadedRef.current ||
                             Date.now() - lastConversationsLoadAt.current > CONVERSATIONS_COOLDOWN_MS
@@ -333,6 +348,26 @@ export function ChatSocketProvider({ children }) {
                                     event.online,
 
                             }));
+
+                            if (event.online === false) {
+                                setOpenChats(previous => {
+                                    let changed = false;
+                                    const updated = {};
+                                    for (const [id, users] of Object.entries(previous)) {
+                                        if (!(event.user_id in users)) {
+                                            updated[id] = users;
+                                            continue;
+                                        }
+                                        changed = true;
+                                        const next = { ...users };
+                                        delete next[event.user_id];
+                                        if (Object.keys(next).length > 0) {
+                                            updated[id] = next;
+                                        }
+                                    }
+                                    return changed ? updated : previous;
+                                });
+                            }
 
                         }
 
@@ -657,6 +692,160 @@ export function ChatSocketProvider({ children }) {
                                 }),
                             }))
                         );
+
+                        break;
+
+                    }
+
+                    case "chat_open":
+
+                        if (
+                            event.user_id &&
+                            event.conversation_id &&
+                            event.user_id !== userRef.current?.id
+                        ) {
+
+                            setOpenChats(previous => ({
+                                ...previous,
+                                [event.conversation_id]: {
+                                    ...(previous[event.conversation_id] || {}),
+                                    [event.user_id]: true,
+                                },
+                            }));
+
+                        }
+
+                        break;
+
+                    case "chat_open_snapshot": {
+
+                        const conversationId =
+                            event.conversation_id;
+
+                        if (!conversationId) break;
+
+                        const users = (event.user_ids ?? [])
+                            .filter(id => id !== userRef.current?.id);
+
+                        setOpenChats(previous => {
+                            const updated = { ...previous };
+                            if (users.length === 0) {
+                                delete updated[conversationId];
+                            } else {
+                                updated[conversationId] = Object.fromEntries(
+                                    users.map(id => [id, true])
+                                );
+                            }
+                            return updated;
+                        });
+
+                        break;
+
+                    }
+
+                    case "chat_close":
+
+                        if (event.user_id && event.conversation_id) {
+
+                            setOpenChats(previous => {
+                                const current =
+                                    previous[event.conversation_id];
+
+                                if (!current || !(event.user_id in current)) {
+                                    return previous;
+                                }
+
+                                const next = { ...current };
+                                delete next[event.user_id];
+
+                                const updated = { ...previous };
+
+                                if (Object.keys(next).length === 0) {
+                                    delete updated[event.conversation_id];
+                                } else {
+                                    updated[event.conversation_id] = next;
+                                }
+
+                                return updated;
+                            });
+
+                        }
+
+                        break;
+
+                    case "chat_peek":
+
+                        if (!isPeekEnabled()) break;
+
+                        if (
+                            event.user_id &&
+                            event.conversation_id &&
+                            event.user_id !== userRef.current?.id
+                        ) {
+
+                            setPeeks(previous => ({
+                                ...previous,
+                                [event.conversation_id]: {
+                                    ...(previous[event.conversation_id] || {}),
+                                    [event.user_id]:
+                                        event.presence_animal || "default",
+                                },
+                            }));
+
+                        }
+
+                        break;
+
+                    case "chat_peek_end":
+
+                        if (event.user_id && event.conversation_id) {
+
+                            setPeeks(previous => {
+
+                                const current =
+                                    previous[event.conversation_id];
+
+                                if (!current || !(event.user_id in current)) {
+                                    return previous;
+                                }
+
+                                const next = { ...current };
+
+                                delete next[event.user_id];
+
+                                const updated = { ...previous };
+
+                                if (Object.keys(next).length === 0) {
+                                    delete updated[event.conversation_id];
+                                } else {
+                                    updated[event.conversation_id] = next;
+                                }
+
+                                return updated;
+
+                            });
+
+                        }
+
+                        break;
+
+                    case "messages_read": {
+
+                        if (
+                            event.conversation_id &&
+                            event.user_id === userRef.current?.id
+                        ) {
+                            setConversations(previous =>
+                                previous.map(conversation =>
+                                    conversation.id === event.conversation_id
+                                        ? {
+                                            ...conversation,
+                                            unread_count: 0,
+                                        }
+                                        : conversation
+                                )
+                            );
+                        }
 
                         break;
 
@@ -1149,6 +1338,10 @@ export function ChatSocketProvider({ children }) {
         conversations,
 
         presence,
+
+        openChats,
+
+        peeks,
 
         stories,
 

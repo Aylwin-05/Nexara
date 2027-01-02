@@ -157,6 +157,7 @@ export default function ChatInput({
     onEdit,
     onCancelEdit,
     presenceStyle = null,
+    peeking = false,
 }) {
 
     const { user } = useAuth();
@@ -472,10 +473,18 @@ export default function ChatInput({
         <div className="chat-input">
 
             {presenceStyle && (
-                <span className="chat-peek composer-peek">
-                    <PresencePet
-                        style={presenceStyle}
-                    />
+                <span className="chat-peek">
+                    <PresencePet style={presenceStyle} />
+                </span>
+            )}
+
+            {peeking && (
+                <span
+                    className="chat-peek-live"
+                    title="Someone is peeking at this chat"
+                    aria-label="Someone is peeking at this chat"
+                >
+                    👀
                 </span>
             )}
 

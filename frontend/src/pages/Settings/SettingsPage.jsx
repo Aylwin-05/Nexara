@@ -37,6 +37,7 @@ import blockService from "../../services/blockService";
 import authService from "../../services/authService";
 
 import appLock from "../../utils/appLock";
+import { isPeekEnabled, setPeekEnabled } from "../../utils/peek";
 import { screenSecurity } from "../../utils/screenSecurity";
 
 import api from "../../api/api";
@@ -145,6 +146,8 @@ export default function SettingsPage() {
     const [presenceAnimal, setPresenceAnimal] = useState(
         user?.presence_animal || "default"
     );
+
+    const [peekEnabled, setPeekEnabledState] = useState(isPeekEnabled);
 
     const [confirmLogout, setConfirmLogout] = useState(false);
     const [confirmDeleteAccount, setConfirmDeleteAccount] = useState(false);
@@ -463,6 +466,12 @@ export default function SettingsPage() {
         const next = !privacyBlur;
         screenSecurity.setPrivacyBlurEnabled(next);
         setPrivacyBlurState(next);
+    }
+
+    function togglePeek() {
+        const next = !peekEnabled;
+        setPeekEnabled(next);
+        setPeekEnabledState(next);
     }
 
     // ==========================================================
@@ -1382,6 +1391,60 @@ export default function SettingsPage() {
                         );
 
                     })}
+
+                </div>
+
+            </section>
+
+            {/* ------- peek a peek ------- */}
+
+            <section className="settings-card">
+
+                <div className="settings-card-head">
+
+                    <h3>Peek a Peek</h3>
+
+                    <p>
+                        Hold a chat in your list to peek at it without
+                        opening it. Peeking marks its messages as read.
+                        Turn this off to disable the gesture and hide
+                        peek indicators on this device.
+                    </p>
+
+                </div>
+
+                <div className="settings-actions">
+
+                    <div className="settings-row">
+
+                        <div className="settings-row-text">
+
+                            <strong>Peek a Peek</strong>
+
+                            <span>
+                                {peekEnabled
+                                    ? "Press and hold a chat to peek."
+                                    : "Press-and-hold peek is off."}
+                            </span>
+
+                        </div>
+
+                        <label className="switch" title="Toggle Peek a Peek">
+
+                            <input
+                                type="checkbox"
+                                aria-label="Peek a Peek"
+                                checked={peekEnabled}
+                                onChange={togglePeek}
+                            />
+
+                            <span className="switch-track">
+                                <span className="switch-thumb" />
+                            </span>
+
+                        </label>
+
+                    </div>
 
                 </div>
 

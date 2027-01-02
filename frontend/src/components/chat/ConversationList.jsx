@@ -26,6 +26,8 @@ export default function ConversationList({
 
     const {
         presence,
+        openChats,
+        peeks,
         updateSettings,
         conversationsError,
         refreshConversations,
@@ -158,6 +160,16 @@ export default function ConversationList({
             presence[conversation.other_user?.id] ??
             conversation.other_user?.online_status ===
                 "online",
+
+        peeking: Boolean(
+            peeks?.[conversation.id] &&
+            Object.keys(peeks[conversation.id]).length > 0
+        ),
+
+        inChat: Boolean(
+            openChats?.[conversation.id] &&
+            Object.keys(openChats[conversation.id]).length > 0
+        ),
 
         selected:
             selectedConversation?.id ===

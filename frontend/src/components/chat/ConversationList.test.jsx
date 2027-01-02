@@ -4,6 +4,8 @@ import ConversationList from "./ConversationList";
 
 const chatSocket = {
     presence: {},
+    peeks: {},
+    openChats: {},
     updateSettings: vi.fn(),
     conversationsError: null,
     refreshConversations: vi.fn(),
